@@ -143,3 +143,24 @@ python tests\book_test.py    # 书库：Gutenberg 下载 / PDF / EPUB 章节
 - 题量在**所有模式**都生效，输入框始终可改，默认 `0 = 全部`，不会再被置灰。
 - 「按原顺序」时取前 N 题；「乱序」时先打散再取 N 题。
 - 处理顺序：按科目/试卷/题型过滤 → 排序或打散 → 按题量截断。
+
+## 给别人用（Windows 免安装包）
+
+到 [Releases](https://github.com/liulujin-joker/quiz-tool/releases) 下载 题库刷题工具-v1.0-win64.zip，解压到任意目录（约 361 MB，解压后 1.1 GB 左右），双击 打开题库.vbs。
+
+- 不用装 Python，不用联网（AI 讲解 / 在线找书 / B 站视频才需要）。
+- 首次运行会在同目录建 data\，题库、错题、图片、字体、设置全在里面。
+- 换电脑就把整个 data\ 复制过去；卸载 = 删文件夹。
+- 没有 Edge 时自动用默认浏览器打开；窗口没出来就手动访问 http://127.0.0.1:8766。
+- 详细操作见包内 使用说明.txt。
+
+自己打这个包：
+
+`
+pip install pyinstaller
+python -m PyInstaller quiz-tool.spec --noconfirm
+`
+
+产物在 dist/QuizTool/，把 packaging/打开题库.vbs 和 docs/使用说明.txt 一起拷进去再压缩。
+为什么冻结版不内嵌窗口：打包环境里 import webview 会加载 pythonnet 并崩在
+Python.Runtime.Loader.Initialize，所以冻结版走 Edge --app 外壳。
