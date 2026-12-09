@@ -65,8 +65,11 @@ def main() -> int:
     ap.add_argument("--message", default="更新")
     args = ap.parse_args()
 
-    files = [f for f in subprocess.run(
-        ["git", "ls-files"], capture_output=True, text=True).stdout.split() if os.path.isfile(f)]
+    names = subprocess.run(
+        ["git", "-c", "core.quotepath=false", "ls-files"],
+        capture_output=True, text=True, encoding="utf-8",
+    ).stdout.splitlines()
+    files = [f for f in names if f and os.path.isfile(f)]
     print(f"{len(files)} 个文件")
 
     tree = []
