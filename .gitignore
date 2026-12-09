@@ -1,0 +1,35 @@
+# 运行数据（题库、图片、字体、日志、备份）不进仓库
+data/
+*.db
+*.db-wal
+*.db-shm
+data/fonts/
+data/media/
+data/backups/
+data/desktop.log
+
+# 构建产物
+build/
+dist/
+*.spec
+*.pyz
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 本地测试产物（截图、样例文档、临时脚本）
+tests/_media/
+tests/*.png
+tests/*.log
+tests/sample_*.docx
+tests/sample_*.pdf
+
+# 个人快捷方式
+*.lnk
