@@ -146,7 +146,7 @@ python tests\book_test.py    # 书库：Gutenberg 下载 / PDF / EPUB 章节
 
 ## 给别人用（Windows 免安装包）
 
-到 [Releases](https://github.com/liulujin-joker/quiz-tool/releases) 下载 题库刷题工具-v1.0-win64.zip，解压到任意目录（约 361 MB，解压后 1.1 GB 左右），双击 打开题库.vbs。
+到 [Releases](https://github.com/liulujin-joker/quiz-tool/releases) 下载 quiz-tool-v1.0-win64.zip（Release 资产名是纯 ASCII，内容一样），解压到任意目录（约 361 MB，解压后 1.1 GB 左右），双击 打开题库.vbs。
 
 - 不用装 Python，不用联网（AI 讲解 / 在线找书 / B 站视频才需要）。
 - 首次运行会在同目录建 data\，题库、错题、图片、字体、设置全在里面。
