@@ -50,6 +50,7 @@ const API = {
     start: (cfg) => API.post('/api/practice/start', cfg),
     get: (id) => API.get(`/api/practice/${id}`),
     answer: (id, data) => API.post(`/api/practice/${id}/answer`, data),
+    self: (id, data) => API.post(`/api/practice/${id}/self`, data),
     submit: (id, data) => API.post(`/api/practice/${id}/submit`, data || {}),
     result: (id) => API.get(`/api/practice/${id}/result`),
   },
@@ -70,6 +71,7 @@ const API = {
     test: (id) => API.post('/api/ai/test', { provider_id: id || null }),
     notes: (qid, kind) => API.get(`/api/ai/notes/${qid}?kind=${kind || 'explain'}`),
     grade: (qid, answer) => API.post('/api/ai/grade', { question_id: qid, user_answer: answer }),
+    fillAnswers: (pid, cfg) => API.post(`/api/papers/${pid}/ai-answers`, cfg || {}),
   },
 
   fonts: {

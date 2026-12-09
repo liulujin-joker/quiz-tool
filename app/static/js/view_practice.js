@@ -177,8 +177,14 @@ const Practice = {
       st.text = v;
       if (/^[A-H]+$/.test(v)) st.sel = v.split('');
       st.flagged = !!a.flagged;
+      const qq = data.questions.find(x => x.id === a.question_id) || {};
+      st.needSelf = !(qq.answer || '').trim();
       if (cfg.reveal === 'end') st.locked = !!v;
-      else if (v) { st.locked = true; st.verdict = judgeLocal(data.questions.find(x => x.id === a.question_id), v); }
+      else if (v) {
+        st.locked = true;
+        if (a.self_grade) { st.selfGrade = a.self_grade; st.verdict = a.self_grade === 'right' ? 'right' : a.self_grade === 'half' ? 'half' : 'wrong'; }
+        else if (!st.needSelf) st.verdict = judgeLocal(qq, v);
+      }
     });
 
     this.PS = {
@@ -277,13 +283,13 @@ const Practice = {
       q.options.forEach(o => {
         const sel = st.sel.includes(o.key);
         const cls = ['opt'];
-        if (sel) cls.push('sel');
-        if (st.locked) cls.push('locked');
+        if (sel) cls.push('on');
+        if (st.locked) cls.push('done');
         if (showAns && q.answer) {
-          if (q.answer.includes(o.key)) cls.push('right');
+          if (q.answer.includes(o.key)) cls.push('correct');
           else if (sel) cls.push('wrong');
         }
-        const div = h(`<div class="${cls.join(' ')}"><div class="k">${esc(o.key)}</div><div class="rich" style="flex:1">${o.text}</div></div>`);
+        const div = h(`<div class="${cls.join(' ')}"><div class="opt-key">${esc(o.key)}</div><div class="opt-body">${o.text}</div></div>`);
         if (!st.locked) div.onclick = () => this.pickOption(q, st, o.key);
         box.appendChild(div);
       });
@@ -299,10 +305,13 @@ const Practice = {
       ['对', '错'].forEach(k => {
         const sel = st.text === k;
         const cls = ['opt'];
-        if (sel) cls.push('sel');
-        if (st.locked) cls.push('locked');
-        if (showAns) { if (q.answer === k) cls.push('right'); else if (sel) cls.push('wrong'); }
-        const div = h(`<div class="${cls.join(' ')}"><div class="k">${k}</div><div class="rich">${k === '对' ? '正确' : '错误'}</div></div>`);
+        if (sel) cls.push('on');
+        if (st.locked) cls.push('done');
+        if (showAns && q.answer) {
+          if (q.answer === k) cls.push('correct');
+          else if (sel) cls.push('wrong');
+        }
+        const div = h(`<div class="${cls.join(' ')}"><div class="opt-key">${k}</div><div class="opt-body">${k === '对' ? '正确' : '错误'}</div></div>`);
         if (!st.locked) div.onclick = () => { st.text = k; st.sel = [k]; this.commit(q, st); };
         box.appendChild(div);
       });
@@ -324,9 +333,29 @@ const Practice = {
       }
     }
 
+    const noAns = !(q.answer || '').trim();
+    if (noAns && st.locked && st.needSelf) {
+      area.appendChild(h(`<div class="answer-box">
+        <div class="small muted">这道题文档里没有标准答案，按你的判断自评，会计入错题本</div>
+        <div class="row" style="margin-top:8px" id="self-grade">
+          <button class="btn sm" data-g="right">答对了</button>
+          <button class="btn sm" data-g="half">半对</button>
+          <button class="btn sm" data-g="wrong">答错了</button>
+        </div></div>`));
+      $$('#self-grade .btn', area).forEach(b => b.onclick = async () => {
+        b.disabled = true;
+        try {
+          await API.practice.self(PS.sid, { question_id: q.id, grade: b.dataset.g });
+          st.selfGrade = b.dataset.g;
+          st.verdict = b.dataset.g === 'right' ? 'right' : b.dataset.g === 'half' ? 'half' : 'wrong';
+          toast('已记录', 'ok');
+          this.renderQuestion();
+        } catch (e) { b.disabled = false; toast('保存失败：' + e.message, 'err'); }
+      });
+    }
     if (showAns || (PS.reveal === 'end' && false)) {
       const ans = h(`<div class="answer-box">
-        <div class="answer-line"><span class="lbl">答案</span><span class="answer-val">${esc(q.answer || '（未录入）')}</span></div>
+        ${noAns ? '' : `<div class="answer-line"><span class="lbl">答案</span><span class="answer-val">${esc(q.answer)}</span></div>`}
         ${q.analysis ? `<div class="analysis rich"><div class="small muted" style="margin-bottom:4px">解析</div>${q.analysis}</div>` : ''}
       </div>`);
       area.appendChild(ans);
@@ -378,10 +407,11 @@ const Practice = {
     else user = (st.text || '').trim();
     if (!user) return toast('还没作答', 'err');
     st.text = user === '对' || user === '错' ? user : (st.text || user);
-    await this.save(q, st);
+    const resp = await this.save(q, st);
     if (this.PS.reveal === 'immediate') {
       st.locked = true;
-      st.verdict = judgeLocal(q, user);
+      st.needSelf = !!(resp && resp.need_self);
+      st.verdict = st.needSelf ? null : judgeLocal(q, user);
     }
     this.renderQuestion();
     if (this.PS.reveal === 'immediate') {
@@ -397,10 +427,10 @@ const Practice = {
     if (q.options && q.options.length) user = st.sel.join('');
     else user = st.text || '';
     try {
-      await API.practice.answer(this.PS.sid, {
+      return await API.practice.answer(this.PS.sid, {
         question_id: q.id, user_answer: user, spent_ms: 0, flagged: st.flagged ? 1 : 0,
       });
-    } catch (e) { console.warn(e); }
+    } catch (e) { console.warn(e); return null; }
   },
 
   go(d) {
@@ -459,12 +489,12 @@ const Practice = {
       <div class="card score-hero">
         <div>
           <div class="score-num">${fmtScore(sess.score)}<small>/ ${fmtScore(sess.max_score)} 分</small></div>
-          <div class="small muted" style="margin-top:6px">客观题正确率 ${objItems.length ? Math.round(objRight / objItems.length * 100) : 0}%</div>
+          <div class="small muted" style="margin-top:6px">客观题正确率 ${objItems.length ? Math.round(objRight / objItems.length * 100) : 0}%${sess.self_total ? ` · 自评题 ${sess.self_done}/${sess.self_total}` : ''}</div>
         </div>
         <div class="row" style="gap:34px">
           <div class="stat"><b style="color:var(--green)">${objRight}</b><span>答对</span></div>
           <div class="stat"><b style="color:var(--red)">${objItems.length - objRight}</b><span>答错</span></div>
-          <div class="stat"><b>${items.length - objItems.length}</b><span>主观题</span></div>
+          <div class="stat"><b>${items.length - objItems.length}</b><span>${sess.self_total ? '待自评' : '主观题'}</span></div>
         </div>
       </div>
       <div class="row" style="margin:18px 0 10px">

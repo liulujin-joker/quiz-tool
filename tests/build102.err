@@ -1,0 +1,315 @@
+168 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.11
+171 INFO: Python: 3.10.8
+195 INFO: Platform: Windows-10-10.0.26200-SP0
+198 INFO: Python environment: C:\Program Files\Python310
+202 INFO: Removing temporary files and cleaning cache in C:\Users\joker\AppData\Local\pyinstaller
+C:\Program Files\Python310\lib\site-packages\pydantic\experimental\__init__.py:7: PydanticExperimentalWarning: This module is experimental, its contents are subject to change and deprecation.
+  warnings.warn(
+147 WARNING: Failed to collect submodules for 'webview.platforms.android' because importing 'webview.platforms.android' raised: ModuleNotFoundError: No module named 'android'
+6079 INFO: Module search paths (PYTHONPATH):
+['D:\\Users\\joker\\Documents\\deepseek-harness\\default-workspace\\quiz-tool',
+ 'C:\\Program Files\\Python310\\python310.zip',
+ 'C:\\Program Files\\Python310\\DLLs',
+ 'C:\\Program Files\\Python310\\lib',
+ 'C:\\Program Files\\Python310',
+ 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages',
+ 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\win32',
+ 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\win32\\lib',
+ 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\Pythonwin',
+ 'C:\\Program Files\\Python310\\lib\\site-packages',
+ '__editable__.fish_speech-2.0.0.finder.__path_hook__',
+ 'D:\\Users\\joker\\Documents\\deepseek-harness\\default-workspace\\quiz-tool']
+7154 INFO: Appending 'binaries' from .spec
+7156 INFO: Appending 'datas' from .spec
+7192 INFO: checking Analysis
+7192 INFO: Building Analysis because Analysis-00.toc is non existent
+7192 INFO: Looking for Python shared library...
+7193 INFO: Using Python shared library: C:\Program Files\Python310\python310.dll
+7193 INFO: Running Analysis Analysis-00.toc
+7193 INFO: Target bytecode optimization level: 0
+7193 INFO: Initializing module dependency graph...
+7194 INFO: Initializing module graph hook caches...
+7215 INFO: Analyzing modules for base_library.zip ...
+7901 INFO: Processing standard module hook 'hook-heapq.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+7940 INFO: Processing standard module hook 'hook-encodings.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+8378 INFO: Processing standard module hook 'hook-math.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+8829 INFO: Processing standard module hook 'hook-pickle.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+9553 INFO: Caching module dependency graph...
+9588 INFO: Analyzing D:\Users\joker\Documents\deepseek-harness\default-workspace\quiz-tool\run_app.py
+9605 INFO: Processing standard module hook 'hook-_ctypes.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+9776 INFO: Processing standard module hook 'hook-uvicorn.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+10248 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+10305 INFO: Processing standard module hook 'hook-xml.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+10928 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+10929 INFO: SetuptoolsInfo: initializing cached setuptools info...
+11814 INFO: Processing standard module hook 'hook-platform.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+11850 INFO: Processing standard module hook 'hook-difflib.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+11883 INFO: Processing standard module hook 'hook-webbrowser.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+12124 INFO: Processing standard module hook 'hook-websockets.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+12798 INFO: Processing standard module hook 'hook-cryptography.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+13911 INFO: hook-cryptography: cryptography does not seem to be using dynamically linked OpenSSL.
+14059 INFO: Processing standard module hook 'hook-bcrypt.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+14091 INFO: Processing standard module hook 'hook-clr.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\pythonnet\\_pyinstaller'
+14169 INFO: Processing standard module hook 'hook-clr_loader.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+14249 INFO: Processing standard module hook 'hook-pycparser.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+14493 INFO: Processing standard module hook 'hook-setuptools.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+14499 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+14499 INFO: Processing pre-find-module-path hook 'hook-distutils.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+15532 INFO: Processing standard module hook 'hook-distutils.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+15564 INFO: Processing standard module hook 'hook-distutils.util.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+15581 INFO: Processing standard module hook 'hook-sysconfig.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+15595 INFO: Processing standard module hook 'hook-_osx_support.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+15701 INFO: Processing standard module hook 'hook-pkg_resources.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+17182 INFO: Processing pre-safe-import-module hook 'hook-importlib_metadata.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+17193 INFO: Processing standard module hook 'hook-importlib_metadata.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+17210 INFO: Processing pre-safe-import-module hook 'hook-zipp.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+17273 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+17854 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+18265 INFO: Processing standard module hook 'hook-anyio.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+19352 INFO: Processing standard module hook 'hook-pygments.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+20529 INFO: Processing standard module hook 'hook-py.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+20819 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+21070 INFO: Processing standard module hook 'hook-numpy.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+21794 INFO: Processing standard module hook 'hook-psutil.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+22299 INFO: Processing standard module hook 'hook-charset_normalizer.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+22604 INFO: Processing standard module hook 'hook-pytest.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+23199 INFO: Processing standard module hook 'hook-pydantic.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+C:\Program Files\Python310\lib\site-packages\pydantic\experimental\__init__.py:7: PydanticExperimentalWarning: This module is experimental, its contents are subject to change and deprecation.
+  warnings.warn(
+24004 INFO: Processing standard module hook 'hook-zoneinfo.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+24021 INFO: Processing standard module hook 'hook-rich.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+24682 INFO: Processing standard module hook 'hook-zmq.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+25433 INFO: Processing standard module hook 'hook-dateutil.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+25510 INFO: Processing pre-safe-import-module hook 'hook-six.moves.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+25734 INFO: Processing pre-safe-import-module hook 'hook-platformdirs.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+25741 INFO: Processing standard module hook 'hook-platformdirs.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+25969 INFO: Processing pre-safe-import-module hook 'hook-gi.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+26163 INFO: Processing standard module hook 'hook-PIL.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+26207 INFO: Processing standard module hook 'hook-PIL.Image.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+26532 INFO: Processing standard module hook 'hook-xml.dom.domreg.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+26821 INFO: Processing standard module hook 'hook-PIL.ImageFilter.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+27648 INFO: Processing standard module hook 'hook-orjson.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+27661 INFO: Processing standard module hook 'hook-sqlite3.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+28251 INFO: Processing standard module hook 'hook-lxml.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+28580 INFO: Processing standard module hook 'hook-lxml.etree.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+29306 INFO: Processing standard module hook 'hook-pymupdf.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+32419 INFO: Processing standard module hook 'hook-cv2.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+32972 INFO: Processing standard module hook 'hook-onnxruntime.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+33029 INFO: Processing pre-safe-import-module hook 'hook-tensorflow.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\pre_safe_import_module'
+33088 INFO: Processing standard module hook 'hook-shapely.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+33234 INFO: Processing standard module hook 'hook-webview.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\webview\\__pyinstaller'
+33860 INFO: Processing standard module hook 'hook-mako.codegen.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+33911 INFO: Processing standard module hook 'hook-jinja2.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+34426 INFO: Analyzing hidden import 'PIL.AvifImagePlugin'
+34428 INFO: Analyzing hidden import 'PIL.BdfFontFile'
+34433 INFO: Analyzing hidden import 'PIL.BlpImagePlugin'
+34444 INFO: Analyzing hidden import 'PIL.BufrStubImagePlugin'
+34446 INFO: Analyzing hidden import 'PIL.ContainerIO'
+34448 INFO: Analyzing hidden import 'PIL.CurImagePlugin'
+34449 INFO: Analyzing hidden import 'PIL.DcxImagePlugin'
+34454 INFO: Analyzing hidden import 'PIL.DdsImagePlugin'
+34464 INFO: Analyzing hidden import 'PIL.EpsImagePlugin'
+34471 INFO: Analyzing hidden import 'PIL.FitsImagePlugin'
+34473 INFO: Analyzing hidden import 'PIL.FliImagePlugin'
+34477 INFO: Analyzing hidden import 'PIL.FpxImagePlugin'
+34568 INFO: Analyzing hidden import 'PIL.FtexImagePlugin'
+34570 INFO: Analyzing hidden import 'PIL.GbrImagePlugin'
+34571 INFO: Analyzing hidden import 'PIL.GdImageFile'
+34571 INFO: Analyzing hidden import 'PIL.GribStubImagePlugin'
+34571 INFO: Analyzing hidden import 'PIL.Hdf5StubImagePlugin'
+34577 INFO: Analyzing hidden import 'PIL.IcnsImagePlugin'
+34596 INFO: Analyzing hidden import 'PIL.IcoImagePlugin'
+34599 INFO: Analyzing hidden import 'PIL.ImImagePlugin'
+34607 INFO: Analyzing hidden import 'PIL.ImageEnhance'
+34613 INFO: Analyzing hidden import 'PIL.ImageGrab'
+34615 INFO: Analyzing hidden import 'PIL.ImageMorph'
+34621 INFO: Analyzing hidden import 'PIL.ImageTk'
+34621 INFO: Analyzing hidden import 'PIL.ImageTransform'
+34621 INFO: Analyzing hidden import 'PIL.ImtImagePlugin'
+34627 INFO: Analyzing hidden import 'PIL.IptcImagePlugin'
+34628 INFO: Analyzing hidden import 'PIL.McIdasImagePlugin'
+34632 INFO: Analyzing hidden import 'PIL.MicImagePlugin'
+34634 INFO: Analyzing hidden import 'PIL.MpegImagePlugin'
+34635 INFO: Analyzing hidden import 'PIL.MspImagePlugin'
+34638 INFO: Analyzing hidden import 'PIL.PSDraw'
+34640 INFO: Analyzing hidden import 'PIL.PalmImagePlugin'
+34646 INFO: Analyzing hidden import 'PIL.PcdImagePlugin'
+34648 INFO: Analyzing hidden import 'PIL.PcfFontFile'
+34649 INFO: Analyzing hidden import 'PIL.PdfImagePlugin'
+34671 INFO: Analyzing hidden import 'PIL.PixarImagePlugin'
+34677 INFO: Analyzing hidden import 'PIL.PsdImagePlugin'
+34683 INFO: Analyzing hidden import 'PIL.QoiImagePlugin'
+34687 INFO: Analyzing hidden import 'PIL.SgiImagePlugin'
+34690 INFO: Analyzing hidden import 'PIL.SpiderImagePlugin'
+34695 INFO: Processing standard module hook 'hook-PIL.SpiderImagePlugin.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+34696 INFO: Analyzing hidden import 'PIL.SunImagePlugin'
+34698 INFO: Analyzing hidden import 'PIL.TarIO'
+34699 INFO: Analyzing hidden import 'PIL.TgaImagePlugin'
+34699 INFO: Analyzing hidden import 'PIL.WalImageFile'
+34705 INFO: Analyzing hidden import 'PIL.WebPImagePlugin'
+34711 INFO: Analyzing hidden import 'PIL.WmfImagePlugin'
+34714 INFO: Analyzing hidden import 'PIL.XVThumbImagePlugin'
+34715 INFO: Analyzing hidden import 'PIL.XbmImagePlugin'
+34718 INFO: Analyzing hidden import 'PIL.XpmImagePlugin'
+34720 INFO: Analyzing hidden import 'PIL.__main__'
+34721 INFO: Analyzing hidden import 'PIL._tkinter_finder'
+34721 INFO: Analyzing hidden import 'PIL.report'
+34721 INFO: Analyzing hidden import 'anyio._backends'
+34721 INFO: Analyzing hidden import 'anyio._backends._asyncio'
+34843 INFO: Analyzing hidden import 'anyio._backends._trio'
+34865 INFO: Analyzing hidden import 'anyio.functools'
+34870 INFO: Analyzing hidden import 'anyio.pytest_plugin'
+34872 INFO: Analyzing hidden import 'anyio.streams.buffered'
+34879 INFO: Analyzing hidden import 'anyio.streams.file'
+34884 INFO: Analyzing hidden import 'anyio.streams.text'
+34887 INFO: Analyzing hidden import 'anyio.to_interpreter'
+34893 INFO: Analyzing hidden import 'anyio.to_process'
+34898 INFO: Analyzing hidden import 'bs4.diagnose'
+34927 INFO: Analyzing hidden import 'docx'
+34929 INFO: Processing standard module hook 'hook-docx.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+35330 INFO: Analyzing hidden import 'fastapi.__main__'
+35332 INFO: Analyzing hidden import 'fastapi.middleware.cors'
+35332 INFO: Analyzing hidden import 'fastapi.middleware.gzip'
+35339 INFO: Analyzing hidden import 'fastapi.middleware.httpsredirect'
+35339 INFO: Analyzing hidden import 'fastapi.middleware.trustedhost'
+35344 INFO: Analyzing hidden import 'fastapi.middleware.wsgi'
+35348 INFO: Analyzing hidden import 'fastapi.templating'
+35352 INFO: Analyzing hidden import 'fastapi.testclient'
+35527 INFO: Processing standard module hook 'hook-certifi.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+35813 INFO: Analyzing hidden import 'fitz.table'
+35815 INFO: Analyzing hidden import 'fitz.utils'
+35815 INFO: Analyzing hidden import 'lxml.ElementInclude'
+35820 INFO: Analyzing hidden import 'lxml._elementpath'
+35825 INFO: Analyzing hidden import 'lxml.builder'
+35828 INFO: Analyzing hidden import 'lxml.cssselect'
+35831 INFO: Analyzing hidden import 'lxml.doctestcompare'
+35839 INFO: Analyzing hidden import 'lxml.html'
+35865 INFO: Analyzing hidden import 'lxml.html.ElementSoup'
+35874 INFO: Analyzing hidden import 'lxml.html._diffcommand'
+35908 INFO: Analyzing hidden import 'lxml.html._html5builder'
+35911 INFO: Analyzing hidden import 'lxml.html.builder'
+35913 INFO: Analyzing hidden import 'lxml.html.clean'
+35917 INFO: Analyzing hidden import 'lxml.html.formfill'
+35923 INFO: Analyzing hidden import 'lxml.html.html5parser'
+35927 INFO: Analyzing hidden import 'lxml.html.usedoctest'
+35928 INFO: Analyzing hidden import 'lxml.includes'
+35929 INFO: Analyzing hidden import 'lxml.includes.extlibs'
+35929 INFO: Analyzing hidden import 'lxml.includes.libexslt'
+35929 INFO: Analyzing hidden import 'lxml.includes.libxml'
+35929 INFO: Analyzing hidden import 'lxml.includes.libxslt'
+35929 INFO: Analyzing hidden import 'lxml.isoschematron'
+35933 INFO: Processing standard module hook 'hook-lxml.isoschematron.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+35945 INFO: Analyzing hidden import 'lxml.objectify'
+35946 INFO: Analyzing hidden import 'lxml.pyclasslookup'
+35947 INFO: Analyzing hidden import 'lxml.sax'
+35951 INFO: Analyzing hidden import 'lxml.usedoctest'
+35952 INFO: Analyzing hidden import 'multipart.decoders'
+35953 INFO: Analyzing hidden import 'multipart.exceptions'
+35954 INFO: Analyzing hidden import 'pydantic.alias_generators'
+35954 INFO: Analyzing hidden import 'pydantic.class_validators'
+35957 INFO: Analyzing hidden import 'pydantic.datetime_parse'
+35957 INFO: Analyzing hidden import 'pydantic.decorator'
+35958 INFO: Analyzing hidden import 'pydantic.deprecated.decorator'
+35961 INFO: Analyzing hidden import 'pydantic.env_settings'
+35961 INFO: Analyzing hidden import 'pydantic.error_wrappers'
+35965 INFO: Analyzing hidden import 'pydantic.experimental'
+35965 INFO: Analyzing hidden import 'pydantic.experimental.pipeline'
+35978 INFO: Analyzing hidden import 'pydantic.generics'
+35978 INFO: Analyzing hidden import 'pydantic.json'
+35978 INFO: Analyzing hidden import 'pydantic.mypy'
+35999 INFO: Analyzing hidden import 'pydantic.parse'
+35999 INFO: Analyzing hidden import 'pydantic.schema'
+35999 INFO: Analyzing hidden import 'pydantic.tools'
+35999 INFO: Analyzing hidden import 'pydantic.typing'
+35999 INFO: Analyzing hidden import 'pydantic.utils'
+36004 INFO: Analyzing hidden import 'pydantic.v1._hypothesis_plugin'
+36011 INFO: Analyzing hidden import 'pydantic.v1.generics'
+36017 INFO: Analyzing hidden import 'pydantic.v1.mypy'
+36117 INFO: Analyzing hidden import 'pydantic.validators'
+36118 INFO: Analyzing hidden import 'pythonnet._pyinstaller'
+36119 INFO: Analyzing hidden import 'pythonnet._pyinstaller.hook-clr'
+36137 INFO: Processing standard module hook 'hook-win32ctypes.core.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+37208 INFO: Analyzing hidden import 'sqlite3.dump'
+37210 INFO: Analyzing hidden import 'sqlite3.test'
+37211 INFO: Analyzing hidden import 'sqlite3.test.backup'
+37216 INFO: Analyzing hidden import 'sqlite3.test.dbapi'
+37281 INFO: Analyzing hidden import 'sqlite3.test.dump'
+37284 INFO: Analyzing hidden import 'sqlite3.test.factory'
+37289 INFO: Analyzing hidden import 'sqlite3.test.hooks'
+37295 INFO: Analyzing hidden import 'sqlite3.test.regression'
+37399 INFO: Analyzing hidden import 'sqlite3.test.transactions'
+37407 INFO: Analyzing hidden import 'sqlite3.test.types'
+37413 INFO: Analyzing hidden import 'sqlite3.test.userfunctions'
+37424 INFO: Analyzing hidden import 'starlette.authentication'
+37428 INFO: Analyzing hidden import 'starlette.config'
+37428 INFO: Analyzing hidden import 'starlette.endpoints'
+37434 INFO: Analyzing hidden import 'starlette.middleware.authentication'
+37434 INFO: Analyzing hidden import 'starlette.middleware.sessions'
+37439 INFO: Analyzing hidden import 'starlette.schemas'
+37441 INFO: Analyzing hidden import 'uvicorn.__main__'
+37443 INFO: Analyzing hidden import 'uvicorn.lifespan'
+37443 INFO: Analyzing hidden import 'uvicorn.lifespan.off'
+37444 INFO: Analyzing hidden import 'uvicorn.lifespan.on'
+37447 INFO: Analyzing hidden import 'uvicorn.loops'
+37448 INFO: Analyzing hidden import 'uvicorn.loops.asyncio'
+37449 INFO: Analyzing hidden import 'uvicorn.loops.auto'
+37449 INFO: Analyzing hidden import 'uvicorn.protocols.http.auto'
+37449 INFO: Analyzing hidden import 'uvicorn.protocols.websockets.auto'
+37449 INFO: Analyzing hidden import 'uvicorn.workers'
+37454 INFO: Analyzing hidden import 'webview.__pyinstaller'
+37455 INFO: Analyzing hidden import 'webview.__pyinstaller.hook-webview'
+37457 INFO: Analyzing hidden import 'webview._version'
+37457 INFO: Processing module hooks (post-graph stage)...
+37468 INFO: Processing standard module hook 'hook-lxml.objectify.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+37668 INFO: Processing pre-safe-import-module hook 'hook-win32com.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\pre_safe_import_module'
+37758 INFO: Processing standard module hook 'hook-win32com.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+37759 INFO: Processing standard module hook 'hook-pythoncom.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+37844 INFO: Processing standard module hook 'hook-pywintypes.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+39600 INFO: Processing standard module hook 'hook-setuptools._vendor.importlib_metadata.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+39668 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks'
+40238 INFO: Processing standard module hook 'hook-tzdata.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+41158 INFO: Performing binary vs. data reclassification (904 entries)
+41446 INFO: Looking for ctypes DLLs
+41548 INFO: Analyzing run-time hooks ...
+41560 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\rthooks'
+41561 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\rthooks'
+41561 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\rthooks'
+41565 INFO: Including run-time hook 'pyi_rth_setuptools.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\rthooks'
+41567 INFO: Including run-time hook 'pyi_rth_pkgres.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\PyInstaller\\hooks\\rthooks'
+41569 INFO: Including run-time hook 'pyi_rth_pywintypes.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+41571 INFO: Including run-time hook 'pyi_rth_pythoncom.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+41572 INFO: Including run-time hook 'pyi_rth_cryptography_openssl.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+41573 INFO: Including run-time hook 'pyi_rth_traitlets.py' from 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+41631 INFO: Creating base_library.zip...
+41647 INFO: Looking for dynamic libraries
+C:\Program Files\Python310\lib\site-packages\pydantic\experimental\__init__.py:7: PydanticExperimentalWarning: This module is experimental, its contents are subject to change and deprecation.
+  warnings.warn(
+45678 INFO: Extra DLL search directories (AddDllDirectory): ['C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\numpy.libs', 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\cv2\\../../x64/vc17/bin', 'C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\shapely.libs']
+45678 INFO: Extra DLL search directories (PATH): ['C:\\Users\\joker\\AppData\\Roaming\\Python\\Python310\\site-packages\\cv2\\../../x64/vc17/bin']
+48223 INFO: Warnings written to D:\Users\joker\Documents\deepseek-harness\default-workspace\quiz-tool\build\quiz-tool\warn-quiz-tool.txt
+48449 INFO: Graph cross-reference written to D:\Users\joker\Documents\deepseek-harness\default-workspace\quiz-tool\build\quiz-tool\xref-quiz-tool.html
+48522 INFO: checking PYZ
+48522 INFO: Building PYZ because PYZ-00.toc is non existent
+48522 INFO: Building PYZ (ZlibArchive) D:\Users\joker\Documents\deepseek-harness\default-workspace\quiz-tool\build\quiz-tool\PYZ-00.pyz
+49748 INFO: Building PYZ (ZlibArchive) D:\Users\joker\Documents\deepseek-harness\default-workspace\quiz-tool\build\quiz-tool\PYZ-00.pyz completed successfully.
+49788 INFO: checking PKG
+49788 INFO: Building PKG because PKG-00.toc is non existent
+49788 INFO: Building PKG (CArchive) QuizTool.pkg
+49810 INFO: Building PKG (CArchive) QuizTool.pkg completed successfully.
+49811 INFO: Bootloader C:\Users\joker\AppData\Roaming\Python\Python310\site-packages\PyInstaller\bootloader\Windows-64bit-intel\runw.exe
+49812 INFO: checking EXE
+49812 INFO: Building EXE because EXE-00.toc is non existent
+49812 INFO: Building EXE from EXE-00.toc
+49812 INFO: Copying bootloader EXE to D:\Users\joker\Documents\deepseek-harness\default-workspace\quiz-tool\build\quiz-tool\QuizTool.exe
+49816 INFO: Copying icon to EXE
+49820 INFO: Copying 0 resources to EXE
+49820 INFO: Embedding manifest in EXE
+49823 INFO: Appending PKG archive to EXE
+49832 INFO: Fixing EXE headers
+49994 INFO: Building EXE from EXE-00.toc completed successfully.
+50001 INFO: checking COLLECT
+50001 INFO: Building COLLECT because COLLECT-00.toc is non existent
+50001 INFO: Removing dir D:\Users\joker\Documents\deepseek-harness\default-workspace\quiz-tool\dist\QuizTool
+50249 INFO: Building COLLECT COLLECT-00.toc
+51757 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+51772 INFO: Build complete! The results are available in: D:\Users\joker\Documents\deepseek-harness\default-workspace\quiz-tool\dist

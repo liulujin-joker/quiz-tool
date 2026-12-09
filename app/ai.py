@@ -159,6 +159,41 @@ SYS_GRADER = (
 )
 
 
+def answer_messages(q: dict) -> list[dict]:
+    """只让模型给答案，格式卡死，方便回填。"""
+    qt = q.get("qtype")
+    if qt in ("single", "multi"):
+        want = '只输出选项字母，多选按字母顺序连写，例如 "AC"。' if qt == "multi" else '只输出一个选项字母，例如 "B"。'
+    elif qt == "judge":
+        want = '只输出「对」或「错」。'
+    else:
+        want = "只输出答案本身（数值或短语），不要写单位解释、不要写过程。"
+    prompt = (
+        _q_brief(q).replace("【参考答案】", "【候选答案，可能是错的】")
+        + f"\n\n请判断这道题的正确答案。{want} 答案不确定时输出 ?"
+    )
+    return [
+        {"role": "system", "content": "你是严谨的题库校对员，只给答案，不解释。"},
+        {"role": "user", "content": prompt},
+    ]
+
+
+def clean_answer(text: str, qt: str) -> str:
+    t = (text or "").strip().strip("`").strip()
+    t = re.sub(r"^(答案|答|正确答案)\s*[:：]?\s*", "", t)
+    if qt in ("single", "multi"):
+        m = re.search(r"[A-H]+", t.upper())
+        return m.group(0)[:4] if m else ""
+    if qt == "judge":
+        if re.search(r"[对√正确真]", t):
+            return "对"
+        if re.search(r"[错×误假]", t):
+            return "错"
+        return ""
+    t = t.split("\n")[0].strip()
+    return "" if t in ("?", "？") else t[:80]
+
+
 def _q_brief(q: dict) -> str:
     lines = [f"【题型】{q.get('qtype')}", "【题干】" + html_to_text(q.get("stem") or "")]
     for o in q.get("options") or []:

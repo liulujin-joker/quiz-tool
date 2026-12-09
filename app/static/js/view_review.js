@@ -20,6 +20,7 @@ const Review = {
           </div>
         </div>
         <div class="row">
+          ${noAns ? '<button class="btn" id="btn-ai-fill">✦ AI 补答案</button>' : ''}
           <button class="btn" id="btn-jump">跳到缺答案</button>
           <button class="btn" id="btn-settings">评分设置</button>
           <button class="btn" id="btn-add">+ 加一题</button>
@@ -42,6 +43,9 @@ const Review = {
       this.state.idx = this.state.questions.length - 1;
       this.renderList(); this.renderEditor();
     };
+    const aiBtn = $('#btn-ai-fill');
+    if (aiBtn) aiBtn.onclick = () => this.aiFill(pid);
+
     $('#btn-jump').onclick = () => {
       const i = this.state.questions.findIndex(q => !q.answer);
       if (i < 0) return toast('答案都齐了');
@@ -63,7 +67,7 @@ const Review = {
       <div class="qlist-item ${i === idx ? 'active' : ''} ${q.answer ? '' : 'warn'}" data-i="${i}">
         <div class="num">${q.seq}</div>
         <div class="txt">${esc((q.stem || '').replace(/<[^>]+>/g, '').slice(0, 40) || '（空题干）')}</div>
-        ${q.answer ? '' : '<span class="badge amber" style="font-size:10px">缺</span>'}
+        ${q.answer ? (q.answer_src === 'ai' ? '<span class="badge amber" style="font-size:10px" title="AI 生成，需要你核对">AI</span>' : '') : '<span class="badge amber" style="font-size:10px">缺</span>'}
       </div>`).join('');
     $$('.qlist-item', box).forEach(el => {
       el.onclick = () => {
@@ -202,6 +206,41 @@ const Review = {
     this.state.dirty.delete(q.id);
     const s = $('#save-state');
     if (s) { s.textContent = '已保存'; s.style.color = 'var(--green)'; }
+  },
+
+  async aiFill(pid) {
+    const ok = await confirmBox(
+      '用当前 AI 接口给缺答案的题补答案？每补一题发一次请求，题多的时候要等几分钟；补出来的答案会标上 AI，需要你核对。',
+      '开始补',
+    );
+    if (!ok) return;
+    const tip = document.createElement('div');
+    tip.className = 'toast';
+    tip.textContent = '准备中…';
+    tip.style.transition = 'none';
+    $('#toast-wrap').appendChild(tip);
+    const stop = () => tip.remove();
+
+    let left = 1;
+    let done = 0;
+    let guard = 0;
+    while (left > 0 && guard++ < 300) {
+      let r;
+      try {
+        r = await API.ai.fillAnswers(pid, { limit: 20 });
+      } catch (e) {
+        toast('补答案失败：' + e.message, 'err');
+        break;
+      }
+      done += r.done;
+      left = r.left;
+      tip.textContent = `已补 ${done} 题，还剩 ${left} 题（${r.provider}）`;
+      if (r.errors && r.errors.length) { toast('接口报错：' + r.errors[0].error, 'err'); break; }
+      if (r.done === 0 && left > 0) { toast('接口没给出可用答案，先停下', 'err'); break; }
+    }
+    stop();
+    toast(`补齐完成，共 ${done} 题；标 AI 的请核对`, 'ok');
+    Review.render(pid);
   },
 
   async saveAll() {

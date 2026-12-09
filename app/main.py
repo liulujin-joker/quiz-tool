@@ -14,7 +14,7 @@ from typing import Optional
 
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import db, extras, library, packs
@@ -481,16 +481,22 @@ def save_answer(sid: int, payload: dict):
     cfg = db.load_json(s["config"], {})
     reveal = cfg.get("reveal", "immediate")
     qt = qrow["qtype"]
+    need_self = 0
     if qt in ("single", "multi", "judge"):
         u = normalize_answer(user_answer, qt)
         a = qrow["answer_norm"] or normalize_answer(qrow["answer"], qt)
-        if qt == "multi":
+        if not a:
+            need_self = 1  # 没有标准答案：交给做题的人自己判
+        elif qt == "multi":
             correct = 1 if u and set(u) == set(a) else 0
         else:
             correct = 1 if u and u == a else 0
     elif qt == "blank":
         u, a = user_answer or "", qrow["answer"] or ""
-        correct = 1 if _cmp_key(u) and _cmp_key(u) == _cmp_key(a) else 0
+        if not (a or "").strip():
+            need_self = 1
+        else:
+            correct = 1 if _cmp_key(u) and _cmp_key(u) == _cmp_key(a) else 0
     ex = db.q1("SELECT id FROM attempts WHERE session_id=? AND question_id=?", (sid, qid))
     if ex:
         db.ex("UPDATE attempts SET user_answer=?, correct=?, spent_ms=?, flagged=?, answered_at=? WHERE id=?",
@@ -503,7 +509,32 @@ def save_answer(sid: int, payload: dict):
             (sid, qid, qrow["subject_id"], user_answer, correct if reveal == "immediate" else None,
              int(payload.get("spent_ms") or 0), int(payload.get("flagged") or 0), db.now()),
         )
-    return {"ok": True, "correct": correct}
+    return {"ok": True, "correct": correct, "need_self": need_self}
+
+
+@app.post("/api/practice/{sid}/self")
+def self_grade(sid: int, payload: dict):
+    """无标准答案的题：做题的人自己判对错，写进 self_grade。"""
+    qid = int(payload["question_id"])
+    grade = (payload.get("grade") or "").strip()
+    if grade not in ("right", "half", "wrong", ""):
+        raise HTTPException(400, "grade 只能是 right / half / wrong")
+    qrow = db.q1("SELECT * FROM questions WHERE id=?", (qid,))
+    if not qrow:
+        raise HTTPException(404, "题目不存在")
+    ex = db.q1("SELECT id FROM attempts WHERE session_id=? AND question_id=?", (sid, qid))
+    if ex:
+        db.ex("UPDATE attempts SET self_grade=?, answered_at=? WHERE id=?", (grade, db.now(), ex["id"]))
+    else:
+        db.ex(
+            "INSERT INTO attempts(session_id, question_id, subject_id, user_answer, correct,"
+            " self_grade, answered_at) VALUES(?,?,?,'',NULL,?,?)",
+            (sid, qid, qrow["subject_id"], grade, db.now()),
+        )
+    cv = {"right": 1, "half": 0.5, "wrong": 0}.get(grade)
+    db.ex("UPDATE attempts SET correct=? WHERE session_id=? AND question_id=?",
+          (cv, sid, qid))
+    return {"ok": True, "grade": grade}
 
 
 def grade_all(sid: int) -> dict:
@@ -518,6 +549,8 @@ def grade_all(sid: int) -> dict:
     max_score = 0.0
     correct_count = 0
     objective = 0
+    self_total = 0
+    self_done = 0
     detail = []
     for qid in qids:
         qrow = db.q1("SELECT * FROM questions WHERE id=?", (qid,))
@@ -530,7 +563,9 @@ def grade_all(sid: int) -> dict:
         max_score += qscore
         ratio = 0.0
         verdict = "unanswered"
-        if qt in ("single", "multi", "judge", "blank"):
+        if qt in ("single", "multi", "judge", "blank") and (
+            qrow["answer_norm"] or normalize_answer(qrow["answer"] or "", qt)
+        ):
             objective += 1
             u = normalize_answer(user, qt)
             a = qrow["answer_norm"] or normalize_answer(qrow["answer"], qt)
@@ -557,14 +592,18 @@ def grade_all(sid: int) -> dict:
             if verdict == "right":
                 correct_count += 1
         else:
+            self_total += 1
             sg = (att["self_grade"] if att else "") or ""
             if sg == "right":
                 ratio, verdict = 1.0, "right"
                 correct_count += 1
+                self_done += 1
             elif sg == "half":
                 ratio, verdict = 0.5, "half"
+                self_done += 1
             elif sg == "wrong":
                 verdict = "wrong"
+                self_done += 1
             elif user:
                 verdict = "pending"
         score += qscore * ratio
@@ -579,6 +618,7 @@ def grade_all(sid: int) -> dict:
     return {
         "score": round(score, 2), "max_score": round(max_score, 2),
         "correct": correct_count, "objective": objective, "total": len(qids),
+        "self_total": self_total, "self_done": self_done,
         "detail": detail,
     }
 
@@ -616,7 +656,17 @@ def practice_result(sid: int):
             continue
         a = atts.get(qid, {})
         items.append({"question": q, "attempt": a})
-    return {"session": dict(s), "items": items}
+    sumrow = db.q1(
+        "SELECT COUNT(*) n, SUM(CASE WHEN correct=1 THEN 1 ELSE 0 END) ok,"
+        " SUM(CASE WHEN correct IS NULL THEN 1 ELSE 0 END) pend,"
+        " SUM(CASE WHEN self_grade IS NOT NULL AND self_grade<>'' THEN 1 ELSE 0 END) selfdone"
+        " FROM attempts WHERE session_id=?",
+        (sid,),
+    )
+    sess = dict(s)
+    sess["self_total"] = int(sumrow["pend"] or 0)
+    sess["self_done"] = int(sumrow["selfdone"] or 0)
+    return {"session": sess, "items": items}
 
 
 # ---------------------------------------------------------------- 错题 / 收藏 / 统计
@@ -773,9 +823,24 @@ app.mount("/media", StaticFiles(directory=MEDIA_DIR, check_dir=False), name="med
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
+def asset_version() -> str:
+    """静态资源最新修改时间，改完 JS/CSS 刷新即生效。"""
+    newest = 0.0
+    for root, _dirs, files in os.walk(STATIC_DIR):
+        for fn in files:
+            try:
+                newest = max(newest, os.path.getmtime(os.path.join(root, fn)))
+            except OSError:
+                pass
+    return str(int(newest))
+
+
 @app.get("/")
 def index():
-    return FileResponse(os.path.join(STATIC_DIR, "index.html"))
+    path = os.path.join(STATIC_DIR, "index.html")
+    with open(path, "r", encoding="utf-8") as f:
+        html = f.read().replace("__V__", asset_version())
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/health")

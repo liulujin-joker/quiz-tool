@@ -184,8 +184,22 @@ def get_conn() -> sqlite3.Connection:
         _conn = sqlite3.connect(DB_PATH, check_same_thread=False)
         _conn.row_factory = sqlite3.Row
         _conn.executescript(SCHEMA)
+        _migrate(_conn)
         _conn.commit()
     return _conn
+
+
+# 老库就地补列：新增字段一律写在这里，别指望 CREATE TABLE IF NOT EXISTS 会改老表
+_MIGRATIONS = [
+    ("questions", "answer_src", "TEXT DEFAULT ''"),
+]
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, col, decl in _MIGRATIONS:
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(%s)" % table)}
+        if col not in cols:
+            conn.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, decl))
 
 
 def init() -> None:
