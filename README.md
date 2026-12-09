@@ -164,3 +164,15 @@ python -m PyInstaller quiz-tool.spec --noconfirm
 产物在 dist/QuizTool/，把 packaging/打开题库.vbs 和 docs/使用说明.txt 一起拷进去再压缩。
 为什么冻结版不内嵌窗口：打包环境里 import webview 会加载 pythonnet 并崩在
 Python.Runtime.Loader.Initialize，所以冻结版走 Edge --app 外壳。
+
+## 解析能力（PDF 专用说明）
+
+文字版 PDF 不是简单 get_text()，而是**按基线把 span 重新聚成行**再拼：
+
+- 公式字模常常每字符单独定位，直接读会把 _p 拆成两行；这里先聚类再排序。
+- 小字号 + 基线偏移自动判上下标，输出真 <sup>/<sub>（m·s⁻¹、10⁻⁵、ΔN_p 都是这么来的）。
+- Symbol 字体的私用区码位按 Adobe Symbol 编码还原：∫ ∞ ± × ≤ ≥ ∂ ∑ √ ≈ ∠ 等。
+- 定积分的「上限 / ∫ / 下限」三行会合成一行 ∫<sup>上限</sup><sub>下限</sub>。
+- 页眉页脚（校名、册名、级专用、裸页码）和纯色/整页背景图直接丢掉。
+
+已知仍不完美：分式（分子分母被拆到两行）会读成 pV/ (kT) 这种线性写法；扫描件走 OCR，上下标拿不回来。

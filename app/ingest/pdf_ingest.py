@@ -10,10 +10,17 @@ import fitz  # PyMuPDF
 
 from .blocks import Block
 from .ocr import ocr_lines
+from .pdf_spans import collect_spans, cluster_lines, glue_integrals, line_html
 
 HEADER_FOOTER_RE = re.compile(
     r"^\s*(第\s*\d+\s*页(\s*[/，,]?\s*共\s*\d+\s*页)?|\d+\s*/\s*\d+|-\s*\d+\s*-|Page\s*\d+.*)\s*$",
     re.I,
+)
+
+# 练习册常见的页眉页脚：校名、册名、「某某级专用」、裸页码
+RUNNING_HEAD_RE = re.compile(
+    r"(大学物理习题册|习题册|西安科技大学|XX大学|级专用|学生版|教师版)"
+    r"|^\s*\d{1,3}\s*$"
 )
 
 
@@ -45,9 +52,31 @@ def _line_html(line: dict) -> str:
     return "".join(_span_html(s, med, base_y) for s in spans)
 
 
+def _image_is_junk(data: bytes) -> bool:
+    """纯色/近纯色的图（黑底、白底、页背景）不该收进题目。"""
+    try:
+        import io as _io
+
+        from PIL import Image
+
+        im = Image.open(_io.BytesIO(data)).convert("RGB")
+        im = im.resize((32, 32))
+        px = list(im.getdata())
+        n = len(px)
+        mean = sum(sum(p) for p in px) / (n * 3)
+        var = sum((sum(p) / 3 - mean) ** 2 for p in px) / n
+        if var < 30 and (mean < 45 or mean > 225):
+            return True
+        return False
+    except Exception:
+        return False
+
+
 def _save_image(block: dict, media_dir: str, paper_id: int) -> str | None:
     data = block.get("image")
     if not data:
+        return None
+    if _image_is_junk(data):
         return None
     ext = block.get("ext", "png") or "png"
     if ext not in ("png", "jpg", "jpeg", "webp", "bmp", "gif"):
@@ -102,26 +131,34 @@ def ingest_pdf(path: str, media_dir: str, paper_id: int, progress=None) -> tuple
             bbox = blk.get("bbox") or (0, 0, 0, 0)
             y, x = bbox[1], bbox[0]
             if blk.get("type") == 1:  # image
-                src = _save_image(blk, media_dir, paper_id)
-                if not src:
-                    continue
                 w = bbox[2] - bbox[0]
                 hgt = bbox[3] - bbox[1]
                 if w < 24 or hgt < 24:
                     continue
+                page_area = max(1.0, page.rect.width * page.rect.height)
+                if w * hgt > page_area * 0.80:
+                    continue  # 整页背景图，不是题目配图
+                src = _save_image(blk, media_dir, paper_id)
+                if not src:
+                    continue
                 block = Block("para", f'<p><img src="{src}" alt="配图"></p>', "", pno + 1)
                 items.append((y + pno * 10000, x, block))
                 continue
-            # text block -> split into lines, each a separate block
-            for line in blk.get("lines", []):
-                lh = _line_html(line).strip()
-                if not lh:
-                    continue
-                text = re.sub(r"<[^>]+>", "", lh).strip()
-                if HEADER_FOOTER_RE.match(text):
-                    continue
-                lb = line.get("bbox") or (0, 0, 0, 0)
-                items.append((lb[1] + pno * 10000, lb[0], Block("para", f"<p>{lh}</p>", text, pno + 1)))
+
+        # 文字：按基线聚类重排，避免公式被拆成多行、上下标丢失
+        spans = collect_spans(page, d)
+        rows = []
+        for line in cluster_lines(spans):
+            lh = line_html(line)
+            if not lh:
+                continue
+            text = re.sub(r"<[^>]+>", "", lh).strip()
+            if not text or HEADER_FOOTER_RE.match(text) or RUNNING_HEAD_RE.search(text):
+                continue
+            rows.append({"html": lh, "text": text, "y": line["y"], "x": line["x"]})
+        for row in glue_integrals(rows):
+            items.append((row["y"] + pno * 10000, row["x"],
+                          Block("para", f'<p>{row["html"]}</p>', row["text"], pno + 1)))
 
     items.sort(key=lambda t: (t[0], t[1]))
     blocks = [it[2] for it in items]

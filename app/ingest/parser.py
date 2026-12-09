@@ -68,7 +68,10 @@ OPT_START_RE = re.compile(r"^\s*[（(]?\s*([A-Ha-h])\s*[.、．)）]\s*")
 
 # 宽松标记：字母前不是英文/数字即可（中文、空白、行首都算），能吃
 # 「A.工人   B.农民 C.城市…」和「A.主要矛盾B.基本国情C.」两种写法
-_OPT_MARK_LOOSE = re.compile(r"(?<![A-Za-z0-9])([A-H])(?:\s*[.．、]\s*|\s+(?=[《“\u4e00-\u9fa5]))")
+_OPT_MARK_LOOSE = re.compile(
+    r"(?<![A-Za-z0-9])([A-H])(?:\s*[.．、]\s*|\s+(?=[《“\u4e00-\u9fa5]))"
+    r"|([A-H])[．、]"            # 无空格粘连：mB．pV／(kT)
+)
 
 ANS_RE = re.compile(
     r"(?:【\s*(?:参考答案|正确答案|标准答案|答案)\s*】|\[\s*(?:参考答案|正确答案|答案)\s*\]"
@@ -160,7 +163,7 @@ def split_options_loose(text: str) -> tuple[str, list[tuple[str, str]]]:
     返回 (第一个选项标记之前的正文, [(字母, 选项正文), ...])。
     只接受从 A 开始、字母连续递增的序列，避免把正文里的 "B." 误当选项。
     """
-    marks = [(m, ord(m.group(1)) - 65) for m in _OPT_MARK_LOOSE.finditer(text or "")]
+    marks = [(m, ord(m.group(1) or m.group(2)) - 65) for m in _OPT_MARK_LOOSE.finditer(text or "")]
     if not marks:
         return (text or "").strip(), []
     seq = []
@@ -176,7 +179,7 @@ def split_options_loose(text: str) -> tuple[str, list[tuple[str, str]]]:
     for i, m in enumerate(seq):
         end = seq[i + 1].start() if i + 1 < len(seq) else len(text or "")
         body = (text or "")[m.end():end].strip(" \t\r\n；;，,")
-        opts.append((m.group(1).upper(), body))
+        opts.append(((m.group(1) or m.group(2)).upper(), body))
     return head.strip(), opts
 
 
@@ -198,6 +201,14 @@ def _strip_leading_html(html: str, raw_prefix: str) -> str:
 
 
 _P_ONLY_RE = re.compile(r"^\s*<p[^>]*>(.*)</p>\s*$", re.S | re.I)
+
+
+def tidy_placeholders(text: str) -> str:
+    """把题干末尾的空方括号占位符换成圆括号，避免出现「[]」。"""
+    if not text:
+        return text
+    t = re.sub(r"[\[【]\s*[\]】]", "（　）", text)
+    return re.sub(r"（\s+）（\s+）", "（　）", t)
 
 
 def strip_single_p(html: str) -> str:
@@ -371,7 +382,7 @@ def parse(blocks: list[Block], key_hint: str = "") -> tuple[list[QItem], dict]:
     def flush():
         nonlocal cur
         if cur is not None:
-            cur.stem = cur.stem.strip()
+            cur.stem = tidy_placeholders(cur.stem).strip()
             if cur.stem or cur.options:
                 items.append(cur)
         cur = None
