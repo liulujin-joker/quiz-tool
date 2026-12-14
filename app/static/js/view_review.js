@@ -20,7 +20,6 @@ const Review = {
           </div>
         </div>
         <div class="row">
-          ${noAns ? '<button class="btn" id="btn-ai-fill">✦ AI 补答案</button>' : ''}
           <button class="btn" id="btn-jump">跳到缺答案</button>
           <button class="btn" id="btn-settings">评分设置</button>
           <button class="btn" id="btn-add">+ 加一题</button>
@@ -43,9 +42,6 @@ const Review = {
       this.state.idx = this.state.questions.length - 1;
       this.renderList(); this.renderEditor();
     };
-    const aiBtn = $('#btn-ai-fill');
-    if (aiBtn) aiBtn.onclick = () => this.aiFill(pid);
-
     $('#btn-jump').onclick = () => {
       const i = this.state.questions.findIndex(q => !q.answer);
       if (i < 0) return toast('答案都齐了');
@@ -67,7 +63,7 @@ const Review = {
       <div class="qlist-item ${i === idx ? 'active' : ''} ${q.answer ? '' : 'warn'}" data-i="${i}">
         <div class="num">${q.seq}</div>
         <div class="txt">${esc((q.stem || '').replace(/<[^>]+>/g, '').slice(0, 40) || '（空题干）')}</div>
-        ${q.answer ? (q.answer_src === 'ai' ? '<span class="badge amber" style="font-size:10px" title="AI 生成，需要你核对">AI</span>' : '') : '<span class="badge amber" style="font-size:10px">缺</span>'}
+        ${q.answer ? '' : '<span class="badge amber" style="font-size:10px">缺</span>'}
       </div>`).join('');
     $$('.qlist-item', box).forEach(el => {
       el.onclick = () => {
@@ -87,6 +83,12 @@ const Review = {
       return;
     }
     const q = questions[idx];
+    if (q.qtype === 'code') {
+      q.extra = (q.extra && typeof q.extra === 'object') ? q.extra : {};
+      if (!q.extra.lang) q.extra.lang = 'python';
+      if (!Array.isArray(q.extra.tests)) q.extra.tests = [];
+    }
+    const isCode = q.qtype === 'code';
     box.innerHTML = `
       <div class="q-head">
         <span class="qnum">第 ${q.seq} 题</span>
@@ -103,6 +105,23 @@ const Review = {
       <div class="small muted" style="margin-bottom:6px">题干</div>
       <div class="rich-edit rich" id="e-stem" contenteditable="true" data-ph="粘贴/编辑题干，公式与图片会保留">${q.stem || ''}</div>
 
+      ${isCode ? `
+      <div class="grid c2" style="margin-top:16px">
+        <label class="field"><span>语言</span>
+          <select id="e-lang">
+            <option value="python" ${q.extra.lang === 'python' ? 'selected' : ''}>Python</option>
+            <option value="javascript" ${q.extra.lang === 'javascript' ? 'selected' : ''}>JavaScript (Node)</option>
+          </select>
+        </label>
+        <label class="field"><span>判分规则</span>
+          <div class="small muted" style="padding-top:8px">给了测试用例就真跑真判；没有测试用例时，提交后自评或让 AI 对答案</div>
+        </label>
+      </div>
+      <div class="small muted" style="margin:10px 0 6px">参考答案代码（可留空）</div>
+      <textarea id="e-answer" class="code-ta" rows="6" placeholder="def solve(...):&#10;    ...">${esc(q.answer || '')}</textarea>
+      <div class="small muted" style="margin:10px 0 6px">测试用例（每行：输入 ||| 期望输出；\n 表示换行，输入为空就只写期望输出）</div>
+      <textarea id="e-tests" class="code-ta" rows="5" placeholder="1 2 ||| 3&#10;||| Hello">${esc(this.testsToText(q.extra.tests))}</textarea>
+      ` : `
       <div style="margin:16px 0 8px" class="row">
         <div class="small muted">选项</div>
         <span class="spacer"></span>
@@ -117,7 +136,7 @@ const Review = {
         <label class="field"><span>提示</span>
           <div class="small muted" style="padding-top:8px">多选写连写字母，判断写「对/错」</div>
         </label>
-      </div>
+      </div>`}
 
       <div class="small muted" style="margin-bottom:6px">解析</div>
       <div class="rich-edit rich" id="e-ana" contenteditable="true" data-ph="可留空">${q.analysis || ''}</div>
@@ -131,6 +150,7 @@ const Review = {
 
     const optsBox = box.querySelector('#e-opts');
     const drawOpts = () => {
+      if (!optsBox) return;
       optsBox.innerHTML = '';
       (q.options || []).forEach((o, i) => {
         const row = h(`<div class="opt-row">
@@ -155,9 +175,13 @@ const Review = {
     };
     drawOpts();
 
-    box.querySelector('#e-type').onchange = e => { q.qtype = e.target.value; this.markDirty(); };
+    box.querySelector('#e-type').onchange = e => { q.qtype = e.target.value; this.markDirty(); this.renderEditor(); };
     box.querySelector('#e-score').onchange = e => { q.score = parseFloat(e.target.value) || 0; this.markDirty(); };
     box.querySelector('#e-answer').oninput = e => { q.answer = e.target.value; this.markDirty(); };
+    const langEl = box.querySelector('#e-lang');
+    if (langEl) langEl.onchange = e => { q.extra.lang = e.target.value; this.markDirty(); };
+    const testsEl = box.querySelector('#e-tests');
+    if (testsEl) testsEl.oninput = e => { q.extra.tests = this.parseTests(e.target.value); this.markDirty(); };
     ['e-stem', 'e-ana'].forEach(id => {
       const el = box.querySelector('#' + id);
       el.addEventListener('input', () => {
@@ -166,7 +190,8 @@ const Review = {
       });
       sanitizePaste(el);
     });
-    box.querySelector('#e-addopt').onclick = () => {
+    const addOptBtn = box.querySelector('#e-addopt');
+    if (addOptBtn) addOptBtn.onclick = () => {
       const keys = 'ABCDEFGH';
       q.options = q.options || [];
       q.options.push({ key: keys[q.options.length] || 'X', text: '' });
@@ -189,6 +214,28 @@ const Review = {
     };
   },
 
+  parseTests(text) {
+    const out = [];
+    const dec = s => s.replace(/\\n/g, '\n');
+    for (const line of String(text || '').split('\n')) {
+      const t = line.trim();
+      if (!t) continue;
+      const i = t.indexOf('|||');
+      if (i >= 0) out.push({ stdin: dec(t.slice(0, i).trim()), expected: dec(t.slice(i + 3).trim()) });
+      else out.push({ stdin: '', expected: dec(t) });
+      if (out.length >= 50) break;
+    }
+    return out;
+  },
+
+  testsToText(tests) {
+    const enc = s => String(s || '').replace(/\n/g, '\\n');
+    return (tests || []).map(t => {
+      const sin = enc(t.stdin), exp = enc(t.expected);
+      return sin ? sin + ' ||| ' + exp : exp;
+    }).join('\n');
+  },
+
   markDirty() {
     this.state.dirty.add(this.state.questions[this.state.idx].id);
     const s = $('#save-state');
@@ -200,47 +247,12 @@ const Review = {
     if (!q) return;
     const saved = await API.questions.update(q.id, {
       qtype: q.qtype, stem: q.stem, options: q.options, answer: q.answer,
-      analysis: q.analysis, score: q.score,
+      analysis: q.analysis, score: q.score, extra: q.extra || {},
     });
     Object.assign(q, saved);
     this.state.dirty.delete(q.id);
     const s = $('#save-state');
     if (s) { s.textContent = '已保存'; s.style.color = 'var(--green)'; }
-  },
-
-  async aiFill(pid) {
-    const ok = await confirmBox(
-      '用当前 AI 接口给缺答案的题补答案？每补一题发一次请求，题多的时候要等几分钟；补出来的答案会标上 AI，需要你核对。',
-      '开始补',
-    );
-    if (!ok) return;
-    const tip = document.createElement('div');
-    tip.className = 'toast';
-    tip.textContent = '准备中…';
-    tip.style.transition = 'none';
-    $('#toast-wrap').appendChild(tip);
-    const stop = () => tip.remove();
-
-    let left = 1;
-    let done = 0;
-    let guard = 0;
-    while (left > 0 && guard++ < 300) {
-      let r;
-      try {
-        r = await API.ai.fillAnswers(pid, { limit: 20 });
-      } catch (e) {
-        toast('补答案失败：' + e.message, 'err');
-        break;
-      }
-      done += r.done;
-      left = r.left;
-      tip.textContent = `已补 ${done} 题，还剩 ${left} 题（${r.provider}）`;
-      if (r.errors && r.errors.length) { toast('接口报错：' + r.errors[0].error, 'err'); break; }
-      if (r.done === 0 && left > 0) { toast('接口没给出可用答案，先停下', 'err'); break; }
-    }
-    stop();
-    toast(`补齐完成，共 ${done} 题；标 AI 的请核对`, 'ok');
-    Review.render(pid);
   },
 
   async saveAll() {
@@ -250,7 +262,7 @@ const Review = {
       try {
         await API.questions.update(q.id, {
           qtype: q.qtype, stem: q.stem, options: q.options, answer: q.answer,
-          analysis: q.analysis, score: q.score,
+          analysis: q.analysis, score: q.score, extra: q.extra || {},
         });
       } catch (e) { console.warn(e); }
     }

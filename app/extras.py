@@ -16,7 +16,7 @@ from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
-from . import ai, db
+from . import ai, db, runner
 
 router = APIRouter()
 
@@ -413,11 +413,19 @@ def create_from_preset(payload: dict):
     model = (payload.get("model") or "").strip()
     if not base:
         raise HTTPException(400, "自定义厂商要填服务地址")
-    if not model:
-        model = (preset["models"] or ["gpt-4o-mini"])[0]
     key = (payload.get("api_key") or "").strip()
     if preset["id"] == "ollama":
         key = key or "ollama"     # 本地服务不需要 key，但协议要求非空
+        if not model:
+            # 本地装了哪个模型就用哪个，别默认一个没下载的
+            try:
+                installed = ai.list_models({"base_url": base, "api_key": key})
+                if installed:
+                    model = installed[0]
+            except Exception:
+                pass
+    if not model:
+        model = (preset["models"] or ["gpt-4o-mini"])[0]
     if not key:
         raise HTTPException(400, "要填 API Key")
     name = (payload.get("name") or preset["name"]).strip()
@@ -593,74 +601,69 @@ def delete_font(fid: str):
             return {"ok": True}
     raise HTTPException(404, "没有这个字体")
 
+# ------------------------------------------------------------------ 编程题：真跑
 
-# ------------------------------------------------------- AI 批量补齐标准答案
+@router.post("/api/code/run")
+def code_run(payload: dict):
+    """真跑一段代码。带 question_id 时按该题测试用例逐个跑；不带则自由运行。"""
+    code = payload.get("code") or ""
+    qid = payload.get("question_id")
+    try:
+        if qid:
+            row = db.q1("SELECT * FROM questions WHERE id=?", (int(qid),))
+            if not row:
+                raise HTTPException(404, "题目不存在")
+            extra = db.load_json(row["extra"] or "{}", {}) or {}
+            lang = payload.get("lang") or extra.get("lang") or "python"
+            tests = extra.get("tests") or []
+            if tests:
+                out = runner.run_tests(code, lang, tests, timeout=float(payload.get("timeout") or 5))
+                return {"ok": True, "lang": lang, **out}
+            # 没有测试用例：退回自由运行（有 stdin 字段就用它）
+            r = runner.run_code({"code": code, "lang": lang, "stdin": payload.get("stdin") or ""})
+            return {"ok": True, "tests": [], "total": 0, "passed": 0, "all_passed": False, **r}
+        r = runner.run_code(payload)
+        return {"ok": True, **r}
+    except runner.RunnerError as e:
+        raise HTTPException(400, str(e))
 
-def _norm_letters(ans: str, qt: str) -> str:
-    s = re.sub(r"[^A-H]", "", (ans or "").upper())
-    if qt == "single":
-        return s[:1]
-    if qt == "multi":
-        return "".join(sorted(set(s)))[:4]
-    return s
 
+# ------------------------------------------------------------------ 做题时：AI 现场给答案
 
-@router.post("/api/papers/{pid}/ai-answers")
-def ai_answers(pid: int, cfg: Optional[dict] = None):
-    """给没有标准答案的题补答案；一次最多 LIMIT 题，前端循环调用。
-
-    只填空答案的题；force=true 时连 AI 猜过的也重来。结果写 answer_src='ai'。
-    """
-    cfg = cfg or {}
-    limit = max(1, min(int(cfg.get("limit") or 20), 40))
-    force = bool(cfg.get("force"))
-    pid_provider = cfg.get("provider_id")
-    p = _prov(int(pid_provider)) if pid_provider else ai._provider_row(None)
-
-    rows = db.q(
-        "SELECT * FROM questions WHERE paper_id=? ORDER BY seq",
-        (pid,),
-    )
-    todo = []
-    for r in rows:
-        ans = (r["answer"] or "").strip()
-        src = (r["answer_src"] or "").strip()
-        if ans and src != "ai":
-            continue  # 文档自带的答案，不动
-        if ans and src == "ai" and not force:
-            continue  # 上次 AI 补过的，默认不重来
-        todo.append(dict(r))
-    total_left = len(todo)
-    todo = todo[:limit]
-
-    done, errors = [], []
-    for r in todo:
-        q = dict(r)
-        try:
-            q["options"] = json.loads(q.get("options") or "[]")
-        except Exception:
-            q["options"] = []
-        try:
-            raw = ai.chat(p, ai.answer_messages(q), max_tokens=40, temperature=0)
-            ans = ai.clean_answer(raw, q["qtype"])
-            if not ans:
-                continue
-            norm = _norm_letters(ans, q["qtype"]) if q["qtype"] in ("single", "multi", "judge") else ans
-            if q["qtype"] == "judge":
-                norm = ans
-            db.ex(
-                "UPDATE questions SET answer=?, answer_norm=?, answer_src='ai' WHERE id=?",
-                (ans, norm, r["id"]),
-            )
-            done.append({"question_id": r["id"], "seq": r["seq"], "answer": ans})
-        except ai.AIError as e:
-            errors.append({"question_id": r["id"], "error": str(e)[:120]})
-            break
-    return {
-        "ok": True,
-        "done": len(done),
-        "left": max(0, total_left - len(done)),
-        "items": done,
-        "errors": errors,
-        "provider": p.get("name", ""),
-    }
+@router.post("/api/ai/answer")
+def ai_answer(payload: dict):
+    """做题/对答案时按需让 AI 现场解这道题（不改题目的标准答案，只存 AI 笔记）。"""
+    qid = int(payload.get("question_id") or 0)
+    force = bool(payload.get("force"))
+    row = db.q1("SELECT * FROM questions WHERE id=?", (qid,))
+    if not row:
+        raise HTTPException(404, "题目不存在")
+    if not force:
+        note = ai.latest_note(qid, "answer")
+        if note and note.get("content"):
+            try:
+                data = json.loads(note["content"])
+                data["cached"] = True
+                return data
+            except Exception:
+                pass
+    q = dict(row)
+    q["options"] = db.load_json(q.get("options") or "[]", [])
+    try:
+        p = ai._provider_row(None)
+    except ai.AIError as e:
+        raise HTTPException(400, str(e))
+    try:
+        raw = ai.chat(p, ai.solve_messages(q), max_tokens=900, temperature=0.1)
+    except ai.AIError as e:
+        raise HTTPException(502, str(e))
+    data = ai.parse_solve(raw, q.get("qtype") or "")
+    if not (data.get("answer") or "").strip():
+        raise HTTPException(502, "AI 没给出可用的答案，换个模型或重试")
+    data["provider"] = p.get("name", "")
+    data["model"] = p.get("model", "")
+    # 只保留最近一份
+    db.ex("DELETE FROM ai_notes WHERE question_id=? AND kind='answer'", (qid,))
+    ai.save_note(qid, "answer", json.dumps(data, ensure_ascii=False), p.get("name", ""))
+    data["cached"] = False
+    return data

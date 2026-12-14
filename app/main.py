@@ -17,7 +17,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, extras, library, packs
+from . import db, extras, library, packs, runner
 from .ingest import ingest_file
 from .ingest.parser import DEFAULT_SCORES, QTYPE_LABEL, parse, normalize_answer
 
@@ -68,6 +68,12 @@ def job_finish(jid: str, result=None, error: str = ""):
 def q_to_dict(row) -> dict:
     d = dict(row)
     d["options"] = db.load_json(d.get("options") or "[]", [])
+    d["extra"] = db.load_json(d.get("extra") or "{}", {})
+    if not isinstance(d["extra"], dict):
+        d["extra"] = {}
+    if d.get("qtype") == "code":
+        d["extra"].setdefault("lang", "python")
+        d["extra"].setdefault("tests", [])
     d["type_label"] = QTYPE_LABEL.get(d.get("qtype", ""), d.get("qtype", ""))
     return d
 
@@ -292,6 +298,29 @@ def update_question(qid: int, payload: dict):
     if "options" in payload:
         fields.append("options=?")
         args.append(json.dumps(payload["options"], ensure_ascii=False))
+    if "extra" in payload:
+        ex = payload.get("extra")
+        if isinstance(ex, str):
+            try:
+                ex = json.loads(ex)
+            except Exception:
+                ex = {}
+        if not isinstance(ex, dict):
+            ex = {}
+        tests = []
+        for t in (ex.get("tests") or [])[:50]:
+            if not isinstance(t, dict):
+                continue
+            tests.append({"stdin": str(t.get("stdin") or ""), "expected": str(t.get("expected") or "")})
+        lang = str(ex.get("lang") or "python").lower()
+        if lang in ("py", "python3"):
+            lang = "python"
+        if lang in ("js", "node", "nodejs"):
+            lang = "javascript"
+        if lang not in ("python", "javascript"):
+            lang = "python"
+        fields.append("extra=?")
+        args.append(json.dumps({"lang": lang, "tests": tests}, ensure_ascii=False))
     if "answer" in payload or "qtype" in payload:
         qt = payload.get("qtype", row["qtype"])
         ans = payload.get("answer", row["answer"])
@@ -478,6 +507,7 @@ def save_answer(sid: int, payload: dict):
         raise HTTPException(404, "题目不存在")
     user_answer = payload.get("user_answer", "")
     correct = None
+    code_result = None
     cfg = db.load_json(s["config"], {})
     reveal = cfg.get("reveal", "immediate")
     qt = qrow["qtype"]
@@ -497,6 +527,15 @@ def save_answer(sid: int, payload: dict):
             need_self = 1
         else:
             correct = 1 if _cmp_key(u) and _cmp_key(u) == _cmp_key(a) else 0
+    elif qt == "code":
+        extra = db.load_json(qrow["extra"] or "{}", {}) or {}
+        tests = extra.get("tests") or []
+        if tests:
+            # 用文档/老师给的测试用例真跑一遍，全过才算对
+            code_result = runner.run_tests(user_answer or "", extra.get("lang") or "python", tests)
+            correct = 1 if code_result["all_passed"] else 0
+        else:
+            need_self = 1
     ex = db.q1("SELECT id FROM attempts WHERE session_id=? AND question_id=?", (sid, qid))
     if ex:
         db.ex("UPDATE attempts SET user_answer=?, correct=?, spent_ms=?, flagged=?, answered_at=? WHERE id=?",
@@ -509,7 +548,8 @@ def save_answer(sid: int, payload: dict):
             (sid, qid, qrow["subject_id"], user_answer, correct if reveal == "immediate" else None,
              int(payload.get("spent_ms") or 0), int(payload.get("flagged") or 0), db.now()),
         )
-    return {"ok": True, "correct": correct, "need_self": need_self}
+    return {"ok": True, "correct": correct if reveal == "immediate" else None,
+            "need_self": need_self, "code_result": code_result}
 
 
 @app.post("/api/practice/{sid}/self")
@@ -591,6 +631,19 @@ def grade_all(sid: int) -> dict:
                     verdict = "wrong"
             if verdict == "right":
                 correct_count += 1
+        elif qt == "code" and (db.load_json(qrow["extra"] or "{}", {}) or {}).get("tests"):
+            # 有测试用例的编程题：交卷时按真实运行结果判分
+            objective += 1
+            extra = db.load_json(qrow["extra"] or "{}", {}) or {}
+            if not (user or "").strip():
+                verdict = "unanswered"
+            else:
+                rr = runner.run_tests(user, extra.get("lang") or "python", extra.get("tests") or [])
+                if rr["all_passed"]:
+                    ratio, verdict = 1.0, "right"
+                    correct_count += 1
+                else:
+                    verdict = "wrong"
         else:
             self_total += 1
             sg = (att["self_grade"] if att else "") or ""

@@ -178,12 +178,13 @@ const Practice = {
       if (/^[A-H]+$/.test(v)) st.sel = v.split('');
       st.flagged = !!a.flagged;
       const qq = data.questions.find(x => x.id === a.question_id) || {};
-      st.needSelf = !(qq.answer || '').trim();
+      const hasCodeTests = qq.qtype === 'code' && qq.extra && Array.isArray(qq.extra.tests) && qq.extra.tests.length > 0;
+      st.needSelf = !(qq.answer || '').trim() && !hasCodeTests;
       if (cfg.reveal === 'end') st.locked = !!v;
       else if (v) {
         st.locked = true;
         if (a.self_grade) { st.selfGrade = a.self_grade; st.verdict = a.self_grade === 'right' ? 'right' : a.self_grade === 'half' ? 'half' : 'wrong'; }
-        else if (!st.needSelf) st.verdict = judgeLocal(qq, v);
+        else if (!st.needSelf) st.verdict = qq.qtype === 'code' ? (a.correct === 1 ? 'right' : 'wrong') : judgeLocal(qq, v);
       }
     });
 
@@ -300,6 +301,56 @@ const Practice = {
         bar.querySelector('button').onclick = () => this.commit(q, st);
         area.appendChild(bar);
       }
+    } else if (q.qtype === 'code') {
+      const extra = q.extra || {};
+      const tests = Array.isArray(extra.tests) ? extra.tests : [];
+      const lang = extra.lang || 'python';
+      const box = h(`<div class="code-wrap">
+        <div class="row" style="margin-bottom:6px">
+          <span class="badge">${lang === 'javascript' ? 'JavaScript (Node)' : 'Python'}</span>
+          <span class="small muted">${tests.length ? `共 ${tests.length} 条测试用例，点「运行」看每条结果；提交时按测试用例真判` : '没有测试用例：可以自己写输入跑，交卷后自评或让 AI 对答案'}</span>
+          <span class="spacer"></span>
+          <button class="btn sm" id="btn-run">▶ 运行</button>
+        </div>
+        <textarea id="code-ta" class="code-ta" spellcheck="false" placeholder="在这里写代码">${esc(st.text || '')}</textarea>
+        ${tests.length ? `<details class="code-tests" style="margin-top:8px"><summary class="small">测试用例</summary>
+          <ol class="small">${tests.map(t => `<li><code>${esc(t.stdin || '')}</code> → <code>${esc(t.expected || '')}</code></li>`).join('')}</ol></details>`
+          : `<div class="row" style="margin-top:8px"><span class="small muted">标准输入（可选）</span><input id="code-stdin" type="text" placeholder="运行用的输入" value="${esc(st.stdin || '')}"></div>`}
+        <div id="code-out" class="code-out"></div>
+      </div>`);
+      const ta = box.querySelector('#code-ta');
+      ta.value = st.text || '';
+      ta.readOnly = st.locked;
+      ta.oninput = () => { st.text = ta.value; };
+      area.appendChild(box);
+      const out = box.querySelector('#code-out');
+      const runBtn = box.querySelector('#btn-run');
+      runBtn.onclick = async () => {
+        const stdinEl = box.querySelector('#code-stdin');
+        if (stdinEl) st.stdin = stdinEl.value;
+        runBtn.disabled = true;
+        out.innerHTML = `<div class="small muted"><span class="spin"></span> 运行中…</div>`;
+        try {
+          const r = tests.length
+            ? await API.code.run({ code: ta.value, lang, question_id: q.id })
+            : await API.code.run({ code: ta.value, lang, stdin: st.stdin || '' });
+          this.renderCodeOut(out, r, tests.length > 0);
+        } catch (e) {
+          out.innerHTML = `<div class="ai-err">${esc(e.message)}</div>`;
+        } finally {
+          runBtn.disabled = false;
+        }
+      };
+      if (st.codeResult) this.renderCodeOut(out, st.codeResult, true);
+      if (!st.locked) {
+        const bar = h(`<div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn primary sm">提交答案</button></div>`);
+        bar.querySelector('button').onclick = () => {
+          const stdinEl = box.querySelector('#code-stdin');
+          if (stdinEl) st.stdin = stdinEl.value;
+          this.commit(q, st);
+        };
+        area.appendChild(bar);
+      }
     } else if (q.qtype === 'judge') {
       const box = h(`<div class="opts"></div>`);
       ['对', '错'].forEach(k => {
@@ -353,12 +404,31 @@ const Practice = {
         } catch (e) { b.disabled = false; toast('保存失败：' + e.message, 'err'); }
       });
     }
-    if (showAns || (PS.reveal === 'end' && false)) {
-      const ans = h(`<div class="answer-box">
-        ${noAns ? '' : `<div class="answer-line"><span class="lbl">答案</span><span class="answer-val">${esc(q.answer)}</span></div>`}
-        ${q.analysis ? `<div class="analysis rich"><div class="small muted" style="margin-bottom:4px">解析</div>${q.analysis}</div>` : ''}
-      </div>`);
-      area.appendChild(ans);
+    if (showAns) {
+      if (noAns) {
+        const aiBox = h(`<div class="answer-box">
+          <div class="row">
+            <button class="btn sm primary">✦ 让 AI 现场给答案</button>
+            <span class="small muted">没有标准答案：做完这题再按需让 AI 解，只存在这道题的笔记里，不改题库</span>
+          </div>
+          <div id="ai-ans-mount"></div>
+          ${q.analysis ? `<div class="analysis rich" style="margin-top:8px">${q.analysis}</div>` : ''}
+        </div>`);
+        aiBox.querySelector('button').onclick = async (ev) => {
+          const btn = ev.currentTarget; btn.disabled = true;
+          await AI.solve(q, aiBox.querySelector('#ai-ans-mount'));
+          btn.disabled = false;
+        };
+        area.appendChild(aiBox);
+      } else {
+        const ans = h(`<div class="answer-box">
+          <div class="answer-line"><span class="lbl">答案</span>${q.qtype === 'code'
+            ? `<pre class="code-block">${esc(q.answer)}</pre>`
+            : `<span class="answer-val">${esc(q.answer)}</span>`}</div>
+          ${q.analysis ? `<div class="analysis rich"><div class="small muted" style="margin-bottom:4px">解析</div>${q.analysis}</div>` : ''}
+        </div>`);
+        area.appendChild(ans);
+      }
     }
 
     // AI 入口：随时可点，用来讲解这道题
@@ -367,6 +437,26 @@ const Practice = {
       <span class="small muted">用自己的接口，需联网；结果会存进这道题的解析里</span></div>`);
     aiRow.querySelector('button').onclick = () => AI.explain(q);
     card.appendChild(aiRow);
+  },
+
+  renderCodeOut(out, r, hasTests) {
+    if (hasTests) {
+      const rows = (r.results || []).map((t, i) => `
+        <div class="test-row ${t.passed ? 'pass' : 'fail'}">
+          <div class="small"><b>用例 ${i + 1}</b> <span class="badge ${t.passed ? 'green' : 'red'}">${t.passed ? '通过' : '未通过'}</span>
+            <span class="muted">${t.timed_out ? '超时' : '退出码 ' + t.exit_code} · ${t.elapsed_ms} ms</span></div>
+          ${t.stdin ? `<div class="small muted">输入</div><pre>${esc(t.stdin)}</pre>` : ''}
+          <div class="small muted">期望输出</div><pre>${esc(t.expected)}</pre>
+          <div class="small muted">实际输出</div><pre>${esc(t.stdout || '（空）')}</pre>
+          ${t.stderr ? `<div class="small muted">stderr</div><pre class="err">${esc(t.stderr)}</pre>` : ''}
+        </div>`).join('');
+      out.innerHTML = `<div style="margin-top:8px"><span class="badge ${r.all_passed ? 'green' : 'red'}">${r.passed || 0} / ${r.total || 0} 通过</span></div>${rows}`;
+    } else {
+      out.innerHTML = `
+        <div class="small muted" style="margin-top:8px">退出码 ${r.exit_code}${r.timed_out ? ' · 超时' : ''} · ${r.elapsed_ms} ms${r.ok ? '' : ' · 未成功'}</div>
+        <div class="small muted">输出</div><pre>${esc(r.stdout || '（空）')}</pre>
+        ${r.stderr ? `<div class="small muted">stderr</div><pre class="err">${esc(r.stderr)}</pre>` : ''}`;
+    }
   },
 
   renderDots() {
@@ -411,7 +501,10 @@ const Practice = {
     if (this.PS.reveal === 'immediate') {
       st.locked = true;
       st.needSelf = !!(resp && resp.need_self);
-      st.verdict = st.needSelf ? null : judgeLocal(q, user);
+      if (st.needSelf) st.verdict = '';
+      else if (q.qtype === 'code') st.verdict = resp && resp.correct === 1 ? 'right' : 'wrong';
+      else st.verdict = judgeLocal(q, user);
+      if (resp && resp.code_result) st.codeResult = resp.code_result;
     }
     this.renderQuestion();
     if (this.PS.reveal === 'immediate') {
@@ -474,7 +567,9 @@ const Practice = {
     const paperScore = 0;
     const items = data.items;
     const graded = items.filter(it => ['right', 'wrong', 'half'].includes(it.attempt?.correct === 1 ? 'right' : (it.attempt?.correct === 0 ? 'wrong' : '')));
-    const objItems = items.filter(it => ['single', 'multi', 'judge'].includes(it.question.qtype));
+    const isCodeTest = q => q.qtype === 'code' && q.extra && Array.isArray(q.extra.tests) && q.extra.tests.length > 0;
+    const isObjQ = q => (['single', 'multi', 'judge', 'blank'].includes(q.qtype) && !!(q.answer || '').trim()) || isCodeTest(q);
+    const objItems = items.filter(it => isObjQ(it.question));
     const objRight = objItems.filter(it => it.attempt?.correct === 1).length;
 
     main.innerHTML = `
@@ -514,7 +609,7 @@ const Practice = {
         const q = it.question, a = it.attempt || {};
         const cv = a.correct;
         const verdict = cv === 1 ? 'right' : (cv === 0.5 ? 'half' : (cv === 0 ? 'wrong' : 'pending'));
-        const isSubj = !['single', 'multi', 'judge'].includes(q.qtype);
+        const isSubj = !isObjQ(q);
         if (filter === 'wrong' && verdict !== 'wrong' && verdict !== 'half') return;
         if (filter === 'unanswered' && a.user_answer) return;
         shown++;
@@ -524,16 +619,29 @@ const Practice = {
             <span class="verdict ${verdict}">
               ${verdict === 'right' ? '答对' : verdict === 'half' ? '部分正确' : verdict === 'wrong' ? '答错' : '待自评'}</span>
             <span class="spacer"></span>
-            <span class="small muted">你答：${esc(a.user_answer || '（未答）')}</span>
+            ${q.qtype === 'code'
+              ? `<pre class="code-block" style="max-width:340px;margin:0">${esc(a.user_answer || '（未答）')}</pre>`
+              : `<span class="small muted">你答：${esc(a.user_answer || '（未答）')}</span>`}
           </div>
           <div class="rich" style="margin-bottom:10px">${q.stem}</div>
           <div class="rich" style="font-size:13px;color:var(--ink-3)">${(q.options || []).map(o => `<div>${esc(o.key)}. ${o.text}</div>`).join('')}</div>
           <div class="answer-line" style="margin-top:10px"><span class="lbl">答案</span>
-            <span class="answer-val">${esc(q.answer || '—')}</span></div>
+            ${q.qtype === 'code'
+              ? `<pre class="code-block">${esc(q.answer || '—')}</pre>`
+              : `<span class="answer-val">${esc(q.answer || '—')}</span>`}</div>
           ${q.analysis ? `<div class="analysis rich" style="margin-top:8px">${q.analysis}</div>` : ''}
           <div class="row" style="margin-top:10px" data-selfgrade="${q.id}"></div>
         </div>`);
         const sg = div.querySelector('[data-selfgrade]');
+        if (!(q.answer || '').trim()) {
+          const aiBtn2 = document.createElement('button');
+          aiBtn2.className = 'btn sm';
+          aiBtn2.textContent = '✦ AI 现场给答案';
+          const mount = document.createElement('div');
+          aiBtn2.onclick = async () => { aiBtn2.disabled = true; await AI.solve(q, mount); aiBtn2.disabled = false; };
+          sg.appendChild(aiBtn2);
+          div.querySelector('.answer-line')?.after(mount);
+        }
         const aiBtn = document.createElement('button');
         aiBtn.className = 'btn sm';
         aiBtn.innerHTML = '✦ AI 讲解';

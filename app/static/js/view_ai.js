@@ -144,6 +144,26 @@ const AI = {
     }
   },
 
+  /* ---------------- 无答案题：做/对答案时让 AI 现场解 ---------------- */
+  async solve(q, mount) {
+    if (!mount) return;
+    mount.innerHTML = `<div class="small muted" style="margin-top:8px"><span class="spin"></span> AI 正在解题…</div>`;
+    try {
+      const r = await API.ai.answer(q.id);
+      const isCode = q.qtype === 'code';
+      mount.innerHTML = `
+        <div class="ai-ans" style="margin-top:10px">
+          <div class="small muted">AI 现场答案 · ${esc(r.provider || 'AI')} / ${esc(r.model || '')}${r.cached ? ' · 已缓存' : ''} · 仅供参考</div>
+          ${isCode
+            ? `<pre class="code-block">${esc(r.answer || '')}</pre>`
+            : `<div class="answer-line"><span class="lbl">AI 答案</span><span class="answer-val">${esc(r.answer || '')}</span></div>`}
+          ${r.explain ? `<div class="rich analysis" style="margin-top:8px">${mdLite(r.explain)}</div>` : ''}
+        </div>`;
+    } catch (e) {
+      mount.innerHTML = `<div class="ai-err" style="margin-top:8px">${esc(e.message)}</div>`;
+    }
+  },
+
   /* ---------------- 接口设置页 ---------------- */
   async renderSettings() {
     const main = $('#main');

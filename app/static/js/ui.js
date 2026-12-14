@@ -60,10 +60,10 @@ function confirmBox(msg, okText = '确定') {
 
 const TYPE_LABEL = {
   single: '单选题', multi: '多选题', judge: '判断题', blank: '填空题',
-  term: '名词解释', short: '简答题', calc: '计算题', case: '案例分析',
+  term: '名词解释', short: '简答题', calc: '计算题', code: '编程题', case: '案例分析',
   match: '连线题', other: '其他',
 };
-const TYPE_ORDER = ['single', 'multi', 'judge', 'blank', 'term', 'short', 'calc', 'case', 'match', 'other'];
+const TYPE_ORDER = ['single', 'multi', 'judge', 'blank', 'term', 'short', 'calc', 'code', 'case', 'match', 'other'];
 
 function typeBadge(qtype, label) {
   return `<span class="badge blue">${esc(label || TYPE_LABEL[qtype] || qtype)}</span>`;

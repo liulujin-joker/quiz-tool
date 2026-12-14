@@ -71,7 +71,11 @@ const API = {
     test: (id) => API.post('/api/ai/test', { provider_id: id || null }),
     notes: (qid, kind) => API.get(`/api/ai/notes/${qid}?kind=${kind || 'explain'}`),
     grade: (qid, answer) => API.post('/api/ai/grade', { question_id: qid, user_answer: answer }),
-    fillAnswers: (pid, cfg) => API.post(`/api/papers/${pid}/ai-answers`, cfg || {}),
+    answer: (qid, force) => API.post('/api/ai/answer', { question_id: qid, force: !!force }),
+  },
+
+  code: {
+    run: (payload) => API.post('/api/code/run', payload),
   },
 
   fonts: {

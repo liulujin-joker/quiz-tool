@@ -39,6 +39,7 @@ TYPE_WORDS = [
     (r"填空", "blank"),
     (r"名词解释|概念解释|术语解释", "term"),
     (r"简答|问答|论述|辨析|分析题", "short"),
+    (r"编程|代码题|程序设计|程序题|算法题|代码编写", "code"),
     (r"计算", "calc"),
     (r"案例|材料分析|综合题|阅读材料", "case"),
     (r"连线|匹配", "match"),
@@ -88,14 +89,14 @@ JUDGE_FALSE = {"错", "错误", "×", "✗", "x", "X", "F", "f", "FALSE", "False
 
 DEFAULT_SCORES = {
     "single": 4.0, "multi": 4.0, "judge": 2.0, "blank": 3.0,
-    "term": 3.0, "short": 6.0, "calc": 10.0, "case": 10.0,
+    "term": 3.0, "short": 6.0, "calc": 10.0, "code": 10.0, "case": 10.0,
     "match": 4.0, "other": 5.0,
 }
 
 QTYPE_LABEL = {
     "single": "单选题", "multi": "多选题", "judge": "判断题", "blank": "填空题",
-    "term": "名词解释", "short": "简答题", "calc": "计算题", "case": "案例分析",
-    "match": "连线题", "other": "其他",
+    "term": "名词解释", "short": "简答题", "calc": "计算题", "code": "编程题",
+    "case": "案例分析", "match": "连线题", "other": "其他",
 }
 
 
@@ -765,7 +766,7 @@ def infer_type(it: QItem) -> str:
         if len(letters) > 1:
             return "multi"
         return "single"
-    if it.qtype in ("judge", "blank", "term", "short", "calc", "case", "match", "other"):
+    if it.qtype in ("judge", "blank", "term", "short", "calc", "code", "case", "match", "other"):
         # 选区标题是「判断题/填空题」，但题干明显是论述题：按内容改判，别硬套
         ans = (it.answer or "").strip()
         if it.qtype in ("judge", "blank") and ans not in JUDGE_TRUE | JUDGE_FALSE:

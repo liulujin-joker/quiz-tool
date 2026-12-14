@@ -178,6 +178,65 @@ def answer_messages(q: dict) -> list[dict]:
     ]
 
 
+SYS_SOLVER = (
+    "你是学科老师，独立解题。只回答这一道题，用简体中文。"
+    "第一行只写最终答案，第二行起用一两句话说明理由。"
+)
+
+
+def solve_messages(q: dict) -> list[dict]:
+    """做题时现场让 AI 解一遍：答案与理由分开，便于展示。"""
+    qt = q.get("qtype") or ""
+    if qt in ("single", "multi"):
+        want = "第一行只写选项字母" + ("（多选按字母顺序连写，如 ABD）" if qt == "multi" else "")
+    elif qt == "judge":
+        want = "第一行只写「对」或「错」"
+    elif qt == "code":
+        want = "第一行写「答案：」后用 ``` 代码块给出一份完整可运行的参考代码，之后用一两句话说明思路"
+    elif qt == "blank":
+        want = "第一行只写要填的最终结果"
+    else:
+        want = "第一行只写最终答案（数值或简短结论）"
+    prompt = (
+        _q_brief(q).replace("【参考答案】", "【候选答案，可能是错的，请独立判断】")
+        + f"\n\n请独立解出这道题。{want}；第二行起用一两句话说明理由。"
+    )
+    return [
+        {"role": "system", "content": SYS_SOLVER},
+        {"role": "user", "content": prompt},
+    ]
+
+
+def parse_solve(text: str, qt: str) -> dict:
+    """把「第一行答案 + 后续解释」拆开；模型不听话时尽量兜底。"""
+    raw = (text or "").strip()
+    if not raw:
+        return {"answer": "", "explain": ""}
+    lines = raw.splitlines()
+    first = lines[0].strip()
+    if qt == "code":
+        m = re.search(r"```[a-zA-Z0-9_+-]*\s*\n(.*?)```", raw, re.S)
+        code = (m.group(1) if m else raw).strip()
+        rest = raw.replace(m.group(0), "").strip() if m else ""
+        return {"answer": code[:4000], "explain": rest[:2000]}
+    first_clean = re.sub(r"^(最终答案|正确答案|答案|答)\s*[:：]?\s*", "", first).strip()
+    if qt in ("single", "multi"):
+        m = re.search(r"[A-H]+", first_clean.upper())
+        ans = m.group(0) if m else clean_answer(raw, qt)
+        if qt == "multi" and ans:
+            ans = "".join(sorted(set(ans)))[:4]
+        else:
+            ans = ans[:1]
+    elif qt == "judge":
+        ans = clean_answer(first_clean, qt) or clean_answer(raw, qt)
+    else:
+        ans = first_clean[:200] if first_clean else clean_answer(raw, qt)
+        if ans in ("?", "？"):
+            ans = ""
+    explain = "\n".join(lines[1:]).strip()[:2000]
+    return {"answer": ans.strip(), "explain": explain}
+
+
 def clean_answer(text: str, qt: str) -> str:
     t = (text or "").strip().strip("`").strip()
     t = re.sub(r"^(答案|答|正确答案)\s*[:：]?\s*", "", t)

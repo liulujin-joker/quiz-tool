@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS questions (
   analysis    TEXT DEFAULT '',
   score       REAL DEFAULT 0,
   tags        TEXT DEFAULT '',
+  extra       TEXT DEFAULT '',
   created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_q_paper ON questions(paper_id);
@@ -192,6 +193,7 @@ def get_conn() -> sqlite3.Connection:
 # 老库就地补列：新增字段一律写在这里，别指望 CREATE TABLE IF NOT EXISTS 会改老表
 _MIGRATIONS = [
     ("questions", "answer_src", "TEXT DEFAULT ''"),
+    ("questions", "extra", "TEXT DEFAULT ''"),
 ]
 
 
