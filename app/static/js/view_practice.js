@@ -13,12 +13,16 @@ const Practice = {
       return;
     }
     const q = params || new URLSearchParams(location.hash.split('?')[1] || '');
-    const curSubject = +(q.get('subject') || subjects[0].id);
+    const nodeParam = q.get('node') ? +q.get('node') : null;
+    let nodeInfo = null;
+    if (nodeParam) { try { nodeInfo = await API.study.node(nodeParam); } catch (e) { nodeInfo = null; } }
+    const curSubject = (nodeInfo && nodeInfo.subject_id) || +(q.get('subject') || subjects[0].id);
     const curMode = q.get('mode') || 'paper';
     const curPaper = q.get('paper');
 
     const papersAll = {};
     await Promise.all(subjects.map(async s => { papersAll[s.id] = await API.subjects.papers(s.id); }));
+    if (nodeInfo && nodeInfo.subject_id) papersAll[nodeInfo.subject_id] = nodeInfo.papers || [];
 
     main.innerHTML = `
       <div class="page-head">
@@ -78,7 +82,7 @@ const Practice = {
       const sid = +$('#c-subject').value;
       const list = papersAll[sid] || [];
       const sel = $('#c-paper');
-      sel.innerHTML = `<option value="">（本科目全部题目）</option>` +
+      sel.innerHTML = `<option value="">${nodeInfo ? '（本范围全部题目）' : '（本科目全部题目）'}</option>` +
         list.map(p => `<option value="${p.id}">${esc(p.title)} · ${p.question_count} 题</option>`).join('');
       if (curPaper && list.some(p => p.id === +curPaper)) sel.value = curPaper;
       if (mode === 'paper' || mode === 'exam') {
@@ -94,6 +98,8 @@ const Practice = {
       if (pid) {
         const p = (papersAll[sid] || []).find(x => x.id === +pid);
         n = p ? p.question_count : 0;
+      } else if (nodeInfo) {
+        n = nodeInfo.question_count || 0;
       } else {
         n = subjects.find(s => s.id === sid)?.question_count || 0;
       }
@@ -135,6 +141,11 @@ const Practice = {
 
     refreshPapers();
     syncCount();
+    if (nodeInfo) {
+      $('#c-subject').disabled = true;
+      const sub = document.querySelector('.page-sub');
+      if (sub) sub.textContent = `范围：${nodeInfo.node.title} · 选模式和对答案方式`;
+    }
 
     $('#c-start').onclick = async () => {
       const cfg = {
@@ -147,6 +158,7 @@ const Practice = {
         reveal: $('#c-reveal').value,
         minutes: +$('#c-minutes').value || 0,
       };
+      if (nodeParam) cfg.node_id = nodeParam;
       if (mode === 'exam') cfg.reveal = 'end';
       try {
         const r = await API.practice.start(cfg);
@@ -184,7 +196,10 @@ const Practice = {
       else if (v) {
         st.locked = true;
         if (a.self_grade) { st.selfGrade = a.self_grade; st.verdict = a.self_grade === 'right' ? 'right' : a.self_grade === 'half' ? 'half' : 'wrong'; }
-        else if (!st.needSelf) st.verdict = qq.qtype === 'code' ? (a.correct === 1 ? 'right' : 'wrong') : judgeLocal(qq, v);
+        else if (!st.needSelf) {
+          if (a.correct === 0.5) st.verdict = 'half';
+          else st.verdict = a.correct === 1 ? 'right' : (a.correct === 0 ? 'wrong' : judgeLocal(qq, v));
+        }
       }
     });
 
@@ -275,6 +290,7 @@ const Practice = {
         <span class="spacer"></span>
         ${st.verdict ? `<span class="verdict ${st.verdict}">${st.verdict === 'right' ? '答对' : st.verdict === 'half' ? '部分正确' : '答错'}</span>` : ''}
       </div>
+      ${q.material ? `<details class="material-box" open><summary class="material-tag">阅读材料</summary><div class="rich">${q.material}</div></details>` : ''}
       <div class="rich stem">${q.stem || '<i class="muted">（空题干）</i>'}</div>
       <div id="answer-area"></div>`;
 
@@ -367,6 +383,34 @@ const Practice = {
         box.appendChild(div);
       });
       area.appendChild(box);
+    } else if (q.qtype === 'blank' && q.extra && (q.extra.blank_n || 0) > 1) {
+      const n = q.extra.blank_n;
+      const vals = (st.text || '').split(/[；;]/);
+      while (vals.length < n) vals.push('');
+      const box = h(`<div class="blank-list"></div>`);
+      for (let i = 0; i < n; i++) {
+        const row = document.createElement('div');
+        row.className = 'blank-row';
+        row.innerHTML = `<span class="blank-no">第 ${i + 1} 空</span>`;
+        const inp = document.createElement('input');
+        inp.className = 'blank-inp';
+        inp.type = 'text';
+        inp.placeholder = `填写第 ${i + 1} 空`;
+        inp.value = (vals[i] || '').trim();
+        inp.disabled = st.locked;
+        inp.oninput = () => {
+          vals[i] = inp.value;
+          st.text = vals.map(v => (v || '').trim()).join('；');
+        };
+        row.appendChild(inp);
+        box.appendChild(row);
+      }
+      area.appendChild(box);
+      if (!st.locked) {
+        const bar = h(`<div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn primary sm">确认答案</button></div>`);
+        bar.querySelector('button').onclick = () => this.commit(q, st);
+        area.appendChild(bar);
+      }
     } else {
       const isLong = ['short', 'term', 'calc', 'case', 'other'].includes(q.qtype);
       const box = h(`<div style="margin-top:4px">
@@ -502,7 +546,9 @@ const Practice = {
       st.locked = true;
       st.needSelf = !!(resp && resp.need_self);
       if (st.needSelf) st.verdict = '';
-      else if (q.qtype === 'code') st.verdict = resp && resp.correct === 1 ? 'right' : 'wrong';
+      else if (resp && resp.correct === 0.5) st.verdict = 'half';
+      else if (resp && resp.correct === 1) st.verdict = 'right';
+      else if (resp && resp.correct === 0) st.verdict = 'wrong';
       else st.verdict = judgeLocal(q, user);
       if (resp && resp.code_result) st.codeResult = resp.code_result;
     }
@@ -623,6 +669,7 @@ const Practice = {
               ? `<pre class="code-block" style="max-width:340px;margin:0">${esc(a.user_answer || '（未答）')}</pre>`
               : `<span class="small muted">你答：${esc(a.user_answer || '（未答）')}</span>`}
           </div>
+          ${q.material ? `<details class="material-box" open><summary class="material-tag">阅读材料</summary><div class="rich">${q.material}</div></details>` : ''}
           <div class="rich" style="margin-bottom:10px">${q.stem}</div>
           <div class="rich" style="font-size:13px;color:var(--ink-3)">${(q.options || []).map(o => `<div>${esc(o.key)}. ${o.text}</div>`).join('')}</div>
           <div class="answer-line" style="margin-top:10px"><span class="lbl">答案</span>

@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS questions (
   score       REAL DEFAULT 0,
   tags        TEXT DEFAULT '',
   extra       TEXT DEFAULT '',
+  material    TEXT DEFAULT '',
   created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_q_paper ON questions(paper_id);
@@ -170,6 +171,77 @@ CREATE TABLE IF NOT EXISTS books (
   created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_books_subject ON books(subject_id);
+
+-- ===== AI 学习库（v2）：学习树 / 资料 / 笔记 / 进度 / 文本索引 / AI 缓存 =====
+CREATE TABLE IF NOT EXISTS tree_nodes (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  parent_id   INTEGER,
+  kind        TEXT NOT NULL DEFAULT 'subject',  -- subject / branch / textbook / chapter
+  title       TEXT NOT NULL DEFAULT '',
+  sort        INTEGER DEFAULT 0,
+  meta        TEXT DEFAULT '{}',                -- 如 {"subject_id":1,"page":12,"index":..}
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_nodes_parent ON tree_nodes(parent_id);
+
+CREATE TABLE IF NOT EXISTS resources (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  node_id     INTEGER NOT NULL,
+  kind        TEXT NOT NULL DEFAULT 'link',     -- pdf / file / video / link
+  title       TEXT NOT NULL DEFAULT '',
+  platform    TEXT DEFAULT '',                  -- bilibili / mooc / local ...
+  url         TEXT DEFAULT '',
+  local_path  TEXT DEFAULT '',
+  meta        TEXT DEFAULT '{}',
+  sort        INTEGER DEFAULT 0,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_resources_node ON resources(node_id);
+
+CREATE TABLE IF NOT EXISTS study_notes (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  node_id     INTEGER NOT NULL,
+  resource_id INTEGER,
+  time_sec    REAL,
+  title       TEXT DEFAULT '',
+  content     TEXT DEFAULT '',
+  tags        TEXT DEFAULT '',
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_study_notes_node ON study_notes(node_id);
+
+CREATE TABLE IF NOT EXISTS study_progress (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  node_id      INTEGER NOT NULL,
+  resource_id  INTEGER NOT NULL,
+  position_sec REAL DEFAULT 0,
+  duration_sec REAL DEFAULT 0,
+  updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_progress_res ON study_progress(resource_id);
+
+CREATE TABLE IF NOT EXISTS study_ai_cache (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  node_id     INTEGER NOT NULL,
+  kind        TEXT NOT NULL DEFAULT 'summary',
+  provider    TEXT DEFAULT '',
+  content     TEXT DEFAULT '',
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ai_cache_node ON study_ai_cache(node_id, kind);
+
+CREATE TABLE IF NOT EXISTS text_chunks (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  node_id     INTEGER NOT NULL,                 -- 归属节点（教材/资料所在节点）
+  resource_id INTEGER,
+  source_title TEXT DEFAULT '',
+  locator     TEXT DEFAULT '',                  -- 如「第 12 页」「第 3 节」
+  text        TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chunks_node ON text_chunks(node_id);
 """
 
 
@@ -194,6 +266,9 @@ def get_conn() -> sqlite3.Connection:
 _MIGRATIONS = [
     ("questions", "answer_src", "TEXT DEFAULT ''"),
     ("questions", "extra", "TEXT DEFAULT ''"),
+    ("questions", "material", "TEXT DEFAULT ''"),
+    ("papers", "node_id", "INTEGER"),
+    ("videos", "node_id", "INTEGER"),
 ]
 
 

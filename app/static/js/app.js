@@ -12,12 +12,8 @@ const svgIcon = k => `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stro
   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ''}</svg>`;
 
 const NAV = [
-  { hash: '#/', label: '题库首页', ico: 'home', match: h => h === '' || h === '/' || h.startsWith('/s/') },
-  { hash: '#/p', label: '开始练习', ico: 'play', match: h => h === '/p' || h.startsWith('/p/') || h.startsWith('/result/') },
-  { hash: '#/wrong', label: '错题本', ico: 'wrong', match: h => h.startsWith('/wrong') },
-  { hash: '#/fav', label: '收藏夹', ico: 'star', match: h => h.startsWith('/fav') },
-  { hash: '#/books', label: '读书', ico: 'book', match: h => h.startsWith('/books') || h.startsWith('/read/') },
-  { hash: '#/settings', label: '设置', ico: 'gear', match: h => h.startsWith('/settings') || h.startsWith('/ai') },
+  { hash: '#/', label: '个人主页', ico: 'home', match: h => h === '' || h === '/' || h.startsWith('/s/') },
+  { hash: '#/study', label: '学习', ico: 'book', match: h => h.startsWith('/study') },
 ];
 
 function parseHash() {
@@ -30,48 +26,34 @@ function renderNav(activePath) {
   $('#nav').innerHTML = NAV.map(n => `
     <a class="nav-item ${n.match(activePath) ? 'active' : ''}" href="${n.hash}">
       ${svgIcon(n.ico)}<span>${n.label}</span>
-    </a>`).join('') + `
-    <div class="nav-sep"></div>
-    <a class="nav-item" href="javascript:void(0)" id="nav-new-subject">
-      ${svgIcon('plus')}<span>新建科目</span></a>`;
-  $('#nav-new-subject').onclick = () => App.newSubject();
+    </a>`).join('');
 }
 
 async function renderSideStat() {
   try {
-    const subjects = await API.subjects.list();
-    const qn = subjects.reduce((a, s) => a + (s.question_count || 0), 0);
+    const o = await API.home.overview();
+    const c = o.counts || {};
     $('#side-stat').innerHTML = `
-      <div><b>${subjects.length}</b> 科目 · <b>${qn}</b> 题</div>`;
+      <div><b>${c.subjects || 0}</b> 学科 · <b>${c.textbooks || 0}</b> 教材 · <b>${c.questions || 0}</b> 题</div>
+      <div style="margin-top:2px"><b>${c.notes || 0}</b> 笔记 · <b>${c.papers || 0}</b> 试卷</div>`;
   } catch (e) { /* 静默 */ }
 }
 
-const App = {
-  async newSubject() {
-    const m = modal({
-      title: '新建科目',
-      body: `<label class="field"><span>科目名称</span><input id="ns-name" placeholder="例如 高等数学 / 计算机网络"></label>
-             <label class="field" style="margin-top:10px"><span>备注（可选）</span><input id="ns-note" placeholder="考试范围、教材等"></label>`,
-      footer: `<button class="btn" data-close>取消</button><button class="btn primary" id="ns-ok">创建</button>`,
-    });
-    m.el.querySelector('#ns-name').focus();
-    m.el.querySelector('#ns-ok').onclick = async () => {
-      const name = m.el.querySelector('#ns-name').value.trim();
-      if (!name) return toast('填个名字', 'err');
-      try {
-        await API.subjects.create(name, m.el.querySelector('#ns-note').value.trim());
-        m.close();
-        toast('科目已创建');
-        await route();
-      } catch (e) { toast(e.message, 'err'); }
-    };
-  },
+async function findNodeBySubject(sid) {
+  try {
+    const t = await API.study.tree();
+    const flat = [];
+    const walk = ns => (ns || []).forEach(n => { flat.push(n); if (n.children) walk(n.children); });
+    walk(t.tree);
+    return flat.find(n => n.meta && +n.meta.subject_id === +sid) || null;
+  } catch (e) { return null; }
+}
 
+const App = {
   async boot() {
     await Theme.load();
     window.addEventListener('hashchange', route);
     await route();
-    renderSideStat();
   },
 };
 
@@ -83,8 +65,14 @@ async function route() {
   main.scrollTop = 0;
   try {
     if (!seg.length) return await Home.render();
+    if (seg[0] === 'study' && seg[1] === 'n' && seg[2]) return await Study.renderNode(+seg[2], params.get('tab') || '');
+    if (seg[0] === 'study') return await Study.renderSubjects();
     if (seg[0] === 's' && seg[1] && seg[2] === 'videos') return await Video.render(+seg[1]);
-    if (seg[0] === 's' && seg[1]) return await Home.renderSubject(+seg[1]);
+    if (seg[0] === 's' && seg[1]) {
+      const node = await findNodeBySubject(+seg[1]);
+      if (node) { location.hash = `#/study/n/${node.id}`; return; }
+      return await Home.render();
+    }
     if (seg[0] === 'ai') { location.hash = '#/settings/ai'; return; }
     if (seg[0] === 'settings') return await Settings.render(seg[1] || 'ai');
     if (seg[0] === 'books') return await Books.renderList();

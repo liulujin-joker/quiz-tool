@@ -47,6 +47,7 @@ const Misc = {
           <span class="small muted">错 ${it.wrong_times || it.wrong_count || 1} 次</span>
           <button class="btn sm" data-act="rm">移出</button>
         </div>
+        ${q.material ? `<details class="material-box" open><summary class="material-tag">阅读材料</summary><div class="rich">${q.material}</div></details>` : ''}
         <div class="rich" style="margin-bottom:8px">${q.stem || ''}</div>
         <div class="rich" style="font-size:13px;color:var(--ink-3)">${(q.options || []).map(o => `<div>${esc(o.key)}. ${o.text}</div>`).join('')}</div>
         <div class="answer-line" style="margin-top:8px"><span class="lbl">答案</span><span class="answer-val">${esc(q.answer || '—')}</span></div>
@@ -104,6 +105,7 @@ const Misc = {
           <span class="spacer"></span>
           <button class="btn sm" data-act="rm">取消收藏</button>
         </div>
+        ${q.material ? `<details class="material-box" open><summary class="material-tag">阅读材料</summary><div class="rich">${q.material}</div></details>` : ''}
         <div class="rich" style="margin-bottom:8px">${q.stem || ''}</div>
         <div class="rich" style="font-size:13px;color:var(--ink-3)">${(q.options || []).map(o => `<div>${esc(o.key)}. ${o.text}</div>`).join('')}</div>
         <div class="answer-line" style="margin-top:8px"><span class="lbl">答案</span><span class="answer-val">${esc(q.answer || '—')}</span></div>

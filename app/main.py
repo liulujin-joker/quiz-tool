@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import math
 import os
+import re
 import random
 import shutil
 import tempfile
@@ -17,7 +19,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, extras, library, packs, runner
+from . import db, extras, library, packs, runner, study, study_ai
 from .ingest import ingest_file
 from .ingest.parser import DEFAULT_SCORES, QTYPE_LABEL, parse, normalize_answer
 
@@ -74,6 +76,10 @@ def q_to_dict(row) -> dict:
     if d.get("qtype") == "code":
         d["extra"].setdefault("lang", "python")
         d["extra"].setdefault("tests", [])
+    if d.get("qtype") == "blank":
+        n = blank_count(d)
+        d["extra"]["blank_n"] = n
+        d["extra"]["blanks"] = split_blanks(d.get("answer") or "", n) or []
     d["type_label"] = QTYPE_LABEL.get(d.get("qtype", ""), d.get("qtype", ""))
     return d
 
@@ -84,6 +90,95 @@ def _cmp_key(s: str) -> str:
     s = s.replace("，", ",").replace("：", ":").replace("．", ".").replace("。", "")
     s = s.replace("（", "(").replace("）", ")").replace("＝", "=").replace("／", "/")
     return s.strip().lower()
+
+
+_BLANK_GAP_US = re.compile(r"_{2,}|＿{2,}")
+_BLANK_GAP_PAREN = re.compile(r"（\s*）|\(\s*\)")
+
+
+def _html_plain(s: str) -> str:
+    return re.sub(r"<[^>]+>", "", s or "").replace("&nbsp;", " ")
+
+
+def blank_count(q) -> int:
+    """按题干里的空位数量（____ 或 （ ））判断几空，至少 1。"""
+    stem_raw = q.get("stem", "") if isinstance(q, dict) else q["stem"]
+    stem = _html_plain(stem_raw)
+    n = len(_BLANK_GAP_US.findall(stem))
+    if n == 0:
+        n = len(_BLANK_GAP_PAREN.findall(stem))
+    return max(1, n)
+
+
+def split_blanks(answer: str, n: int):
+    """多空答案用「；」分开；段数不等时当作单个空（返回 None）。"""
+    if n <= 1:
+        return None
+    parts = [p.strip() for p in re.split(r"[；;]", answer or "")]
+    if len(parts) == n and all(parts):
+        return parts
+    return None
+
+
+def _parse_num(s: str):
+    """数字 / 分数 / 科学计数法 / 百分数 → float；不是数字返回 None。"""
+    t = (s or "").strip().replace(" ", "").replace("\u3000", "")
+    t = t.replace("−", "-").replace("－", "-").replace("＋", "+")
+    if not t:
+        return None
+    pct = t.endswith("%") or t.endswith("％")
+    if pct:
+        t = t[:-1]
+    fm = re.fullmatch(r"([+-]?(?:\d+(?:\.\d*)?|\.\d+))/([+-]?(?:\d+(?:\.\d*)?|\.\d+))", t)
+    if fm:
+        den = float(fm.group(2))
+        if den == 0:
+            return None
+        v = float(fm.group(1)) / den
+    else:
+        mm = re.fullmatch(r"([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:[×xX*]10\^?([+-]?\d+)|[eE]([+-]?\d+))", t)
+        if mm:
+            v = float(mm.group(1)) * (10 ** int(mm.group(2) or mm.group(3)))
+        elif re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", t):
+            v = float(t)
+        else:
+            return None
+    return v / 100 if pct else v
+
+
+def _blank_accept(user: str, answer: str) -> bool:
+    """同一个空：answer 里用「|」分隔多个可接受写法；数字按容差比。"""
+    u = (user or "").strip()
+    if not u:
+        return False
+    nu = _parse_num(u)
+    for alt in re.split(r"[|｜]", answer or ""):
+        alt = alt.strip()
+        if not alt:
+            continue
+        if _cmp_key(u) == _cmp_key(alt):
+            return True
+        if nu is not None:
+            na = _parse_num(alt)
+            if na is not None and math.isclose(nu, na, rel_tol=1e-6, abs_tol=1e-9):
+                return True
+    return False
+
+
+def grade_blank(answer: str, user: str, n: int) -> float:
+    """返回 0 / 0.5 / 1：多空按答对比例，全对 1，部分对 0.5，全错 0。"""
+    blanks = split_blanks(answer, n)
+    if blanks is None:
+        return 1.0 if _blank_accept(user, answer) else 0.0
+    parts = [p.strip() for p in re.split(r"[；;]", user or "")]
+    ok = 0
+    for i in range(n):
+        u = parts[i] if i < len(parts) else ""
+        if _blank_accept(u, blanks[i]):
+            ok += 1
+    if ok == 0:
+        return 0.0
+    return 1.0 if ok == n else 0.5
 
 
 def paper_to_dict(row) -> dict:
@@ -172,6 +267,23 @@ def update_paper(pid: int, payload: dict):
     if not row:
         raise HTTPException(404, "试卷不存在")
     title = payload.get("title", row["title"])
+    if "node_id" in payload and payload.get("node_id") != "":
+        try:
+            nid = int(payload["node_id"]) if payload["node_id"] is not None else None
+        except (TypeError, ValueError):
+            raise HTTPException(400, "node_id 不合法")
+        if nid is not None:
+            study.ensure_migrated()
+            try:
+                study._node(nid)
+            except HTTPException:
+                raise HTTPException(400, "学习节点不存在")
+            nsid = study.subject_of_node(nid)
+            if nsid:
+                db.ex("UPDATE papers SET subject_id=? WHERE id=?", (nsid, pid))
+            db.ex("UPDATE papers SET node_id=? WHERE id=?", (nid, pid))
+        else:
+            db.ex("UPDATE papers SET node_id=NULL WHERE id=?", (pid,))
     score_enabled = int(payload.get("score_enabled", row["score_enabled"]))
     rules = payload.get("score_rules")
     if rules is not None:
@@ -239,11 +351,11 @@ async def upload(file: UploadFile = File(...), subject_id: int = Form(...), titl
                     pid, subject_id, idx, it.qtype, it.stem,
                     json.dumps(it.options, ensure_ascii=False),
                     it.answer, normalize_answer(it.answer, it.qtype),
-                    it.analysis, it.score, "", db.now(),
+                    it.analysis, it.score, getattr(it, "material", "") or "", "", db.now(),
                 ))
             db.exmany(
-                "INSERT INTO questions(paper_id, subject_id, seq, qtype, stem, options, answer, answer_norm, analysis, score, tags, created_at)"
-                " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", rows,
+                "INSERT INTO questions(paper_id, subject_id, seq, qtype, stem, options, answer, answer_norm, analysis, score, material, tags, created_at)"
+                " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", rows,
             )
             total = sum(r[9] for r in rows)
             per_type = {qt: DEFAULT_SCORES.get(qt, 5.0) for qt in stats["by_type"]}
@@ -291,7 +403,7 @@ def update_question(qid: int, payload: dict):
     if not row:
         raise HTTPException(404, "题目不存在")
     fields, args = [], []
-    for key in ("qtype", "stem", "analysis", "answer", "score", "tags"):
+    for key in ("qtype", "stem", "material", "analysis", "answer", "score", "tags"):
         if key in payload:
             fields.append(f"{key}=?")
             args.append(payload[key])
@@ -384,8 +496,17 @@ def build_question_set(cfg: dict) -> list:
     paper_id = cfg.get("paper_id")
     qtypes = cfg.get("qtypes") or []
     count = cfg.get("count") or 0
+    node_paper_ids = None
+    if cfg.get("node_id"):
+        study.ensure_migrated()
+        try:
+            node_paper_ids = study.paper_ids_for_node(int(cfg["node_id"]))
+        except HTTPException:
+            node_paper_ids = []
 
     if mode == "paper" and paper_id:
+        if node_paper_ids is not None and paper_id not in node_paper_ids:
+            return []
         sql, args = "SELECT * FROM questions WHERE paper_id=?", [paper_id]
         if qtypes:
             sql += f" AND qtype IN ({','.join('?' * len(qtypes))})"
@@ -397,6 +518,12 @@ def build_question_set(cfg: dict) -> list:
         if paper_id:
             sql += " AND paper_id=?"
             args.append(paper_id)
+        elif node_paper_ids is not None:
+            if not node_paper_ids:
+                sql += " AND 0"
+            else:
+                sql += f" AND paper_id IN ({','.join('?' * len(node_paper_ids))})"
+                args += node_paper_ids
         if subject_id:
             sql += " AND subject_id=?"
             args.append(subject_id)
@@ -424,6 +551,12 @@ def build_question_set(cfg: dict) -> list:
         if paper_id:
             sql += " AND q.paper_id=?"
             args.append(paper_id)
+        elif node_paper_ids is not None:
+            if not node_paper_ids:
+                sql += " AND 0"
+            else:
+                sql += f" AND q.paper_id IN ({','.join('?' * len(node_paper_ids))})"
+                args += node_paper_ids
         if qtypes:
             sql += f" AND q.qtype IN ({','.join('?' * len(qtypes))})"
             args += qtypes
@@ -440,6 +573,12 @@ def build_question_set(cfg: dict) -> list:
         if paper_id:
             sql += " AND q.paper_id=?"
             args.append(paper_id)
+        elif node_paper_ids is not None:
+            if not node_paper_ids:
+                sql += " AND 0"
+            else:
+                sql += f" AND q.paper_id IN ({','.join('?' * len(node_paper_ids))})"
+                args += node_paper_ids
         rows = db.q(sql, args)
     else:
         rows = []
@@ -522,11 +661,12 @@ def save_answer(sid: int, payload: dict):
         else:
             correct = 1 if u and u == a else 0
     elif qt == "blank":
-        u, a = user_answer or "", qrow["answer"] or ""
-        if not (a or "").strip():
+        a = qrow["answer"] or ""
+        if not a.strip():
             need_self = 1
         else:
-            correct = 1 if _cmp_key(u) and _cmp_key(u) == _cmp_key(a) else 0
+            rb = grade_blank(a, user_answer or "", blank_count(qrow))
+            correct = 1 if rb >= 1 else (0.5 if rb > 0 else 0)
     elif qt == "code":
         extra = db.load_json(qrow["extra"] or "{}", {}) or {}
         tests = extra.get("tests") or []
@@ -620,8 +760,11 @@ def grade_all(sid: int) -> dict:
                 else:
                     verdict = "wrong"
             elif qt == "blank":
-                if _cmp_key(u) and _cmp_key(u) == _cmp_key(a):
+                rb = grade_blank(qrow["answer"] or "", user, blank_count(qrow))
+                if rb >= 1:
                     ratio, verdict = 1.0, "right"
+                elif rb > 0:
+                    ratio, verdict = 0.5, "half"
                 else:
                     verdict = "wrong"
             else:
@@ -843,12 +986,16 @@ def import_data(payload: dict):
              json.dumps(p.get("score_rules", {}), ensure_ascii=False), db.now()),
         )
         for q in pk.get("questions", []):
+            _ex = q.get("extra", "")
+            if isinstance(_ex, (dict, list)):
+                _ex = json.dumps(_ex, ensure_ascii=False)
             db.ex(
-                "INSERT INTO questions(paper_id, subject_id, seq, qtype, stem, options, answer, answer_norm, analysis, score, tags, created_at)"
-                " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO questions(paper_id, subject_id, seq, qtype, stem, options, answer, answer_norm, analysis, score, tags, material, extra, created_at)"
+                " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (pid, sid, q.get("seq", 0), q.get("qtype", "single"), q.get("stem", ""),
                  json.dumps(q.get("options", []), ensure_ascii=False), q.get("answer", ""),
-                 q.get("answer_norm", ""), q.get("analysis", ""), q.get("score", 0), q.get("tags", ""), db.now()),
+                 q.get("answer_norm", ""), q.get("analysis", ""), q.get("score", 0), q.get("tags", ""),
+                 q.get("material", ""), _ex or "", db.now()),
             )
             n += 1
     return {"ok": True, "subject_id": sid, "questions": n}
@@ -859,6 +1006,10 @@ def import_data(payload: dict):
 app.include_router(extras.router)
 app.include_router(library.router)
 app.include_router(packs.router)
+app.include_router(study.router)
+app.include_router(study.lib_router)
+app.include_router(study.home_router)
+app.include_router(study_ai.router)
 
 
 @app.middleware("http")

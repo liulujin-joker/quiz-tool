@@ -46,9 +46,23 @@ TYPE_WORDS = [
     (r"选择", "single"),
 ]
 
+# 共用材料（阅读理解 / 材料题）：小节标题里出现这些词就进入材料收集
+MATERIAL_HEAD_RE = re.compile(
+    r"阅读理解|阅读短文|阅读材料|阅读题|材料分析|材料题|完形填空|短文填空|"
+    r"阅读与理解|现代文阅读|文言文阅读|名著阅读|非连续性文本|阅读下面|阅读下列|"
+    r"阅读以下|读下面|读下列|读以下"
+)
+# 材料引导句：「阅读下面的文字，完成……」/「根据材料……」/「材料一：」
+MATERIAL_PROMPT_RE = re.compile(
+    r"^\s*(?:阅读|读)(?:下面|下列|以下)|"
+    r"^\s*根据(?:下面|下列|以下)?(?:的)?(?:材料|短文|文段|文字)|"
+    r"^\s*材料\s*[一二三四五六七八九十\d]+\s*(?:[:：、.．]|$)"
+)
+
 # 题号：「1.」「1、」「1）」；不能把「1.2.3」这类分节号当题号，
 # 但也不能拦「11.1938年11月」这种题干以数字开头的题
-QNUM_RE = re.compile(r"^\s*(\d{1,3})\s*[、.．,，)）]\s*(?!\d+\s*[.、．)）])")
+# 全角「．」后面紧跟数字（"5．0.5 与…"）是题干，不是小数；只有 ASCII "." 才按小数防误判
+QNUM_RE = re.compile(r"^\s*(\d{1,3})\s*(?:[、．,，)）]\s*|\.\s*(?!\d))")
 
 _BARE_OPT_SPACED = re.compile(r"(?<![A-Za-z0-9])([A-H])\s{2,}(?=[\u4e00-\u9fa5])")
 _BARE_OPT_HEAD = re.compile(r"^([A-H])(?=[\u4e00-\u9fa5])")
@@ -108,6 +122,7 @@ class QItem:
     section: int = 0
     qtype: str = "single"
     stem: str = ""
+    material: str = ""
     options: list = field(default_factory=list)   # [{"key": "A", "text": html}]
     answer: str = ""
     analysis: str = ""
@@ -280,7 +295,7 @@ def parse_answer_key(text: str) -> dict[int, str]:
     buf = text
 
     # 1) 区间式：1-5 DBCAC / 1~5
-    range_pat = re.compile(r"(\d{1,3})\s*[-—–~至]\s*(\d{1,3})\s*[:：.、]?\s*([A-Ha-h对错√×]{1,20})")
+    range_pat = re.compile(r"(\d{1,3})\s*[-—–~至]\s*(\d{1,3})\s*[:：.、．]?\s*([A-Ha-h对错√×]{1,20})")
     for m in range_pat.finditer(buf):
         a, b, letters = int(m.group(1)), int(m.group(2)), m.group(3)
         span = b - a + 1
@@ -294,7 +309,7 @@ def parse_answer_key(text: str) -> dict[int, str]:
 
     # 2) 配对式（带分隔符）：字母段遇数字自然截断，粘连答案也能拆
     pair_pat = re.compile(
-        r"(?<![\d])(\d{1,3})\s*[.、:：)）]\s*([A-Ha-h]{1,8}|对|错|√|×|正确|错误)"
+        r"(?<![\d])(\d{1,3})\s*[.、．:：)）]\s*([A-Ha-h]{1,8}|对|错|√|×|正确|错误)"
     )
     for m in pair_pat.finditer(buf):
         num, val = int(m.group(1)), m.group(2)
@@ -319,7 +334,7 @@ def parse_answer_key(text: str) -> dict[int, str]:
 
     # 4) 长答式：'9．TCP 面向连接、可靠……'（简答题整段答案）
     for line in text.splitlines():
-        m = re.match(r"^\s*(\d{1,3})\s*[.．、:：)）]\s*(.{2,})$", line)
+        m = re.match(r"^\s*(\d{1,3})\s*[.．、:：)）]\s*(.+)$", line)
         if not m:
             continue
         num, body = int(m.group(1)), m.group(2).strip()
@@ -378,6 +393,8 @@ def parse(blocks: list[Block], key_hint: str = "") -> tuple[list[QItem], dict]:
     all_key_parts: list[str] = []
     seg_start = 0
     pending_num: Optional[int] = None
+    material_parts: list[str] = []
+    collect_material = False
     stats = {"blocks": len(blocks), "key_mode_used": False, "sections": 0}
 
     def flush():
@@ -406,9 +423,11 @@ def parse(blocks: list[Block], key_hint: str = "") -> tuple[list[QItem], dict]:
                 it.answer = cand
 
     def start_question(num: int, rest_html: str, raw_prefix: str):
-        nonlocal cur, field_name
+        nonlocal cur, field_name, collect_material
         flush()
         cur = QItem(num=num, section=section_idx, qtype=section_type or "single")
+        cur.material = "".join(material_parts).strip()
+        collect_material = False
         body = _strip_leading_html(rest_html, raw_prefix)
         body = re.sub(r"^\s*<p[^>]*>\s*", "", body)
         body = re.sub(r"\s*</p>\s*$", "", body)
@@ -474,16 +493,19 @@ def parse(blocks: list[Block], key_hint: str = "") -> tuple[list[QItem], dict]:
         if m:
             tail = (m.group(4) or "").strip()
             head_all = text
-            if (not tail) or detect_type(tail) or "答案" in tail or "评分" in tail or detect_type(head_all):
+            if (not tail) or detect_type(tail) or "答案" in tail or "评分" in tail or detect_type(head_all) or MATERIAL_HEAD_RE.search(text):
                 flush()
                 section_idx += 1
                 stats["sections"] += 1
                 section_type = detect_type(tail) or detect_type(head_all) or None
                 expected = None
+                material_parts = []
+                collect_material = bool(MATERIAL_HEAD_RE.search(text)) and "答案" not in tail
                 if re.search(r"(参考答案|答案)", tail) and len(tail) <= 24:
                     key_mode = True
                     key_text_parts = []
                     stats["key_mode_used"] = True
+                    collect_material = False
                 else:
                     seg_start = len(items)
                 continue
@@ -493,17 +515,30 @@ def parse(blocks: list[Block], key_hint: str = "") -> tuple[list[QItem], dict]:
             key_mode = True
             key_text_parts = []
             stats["key_mode_used"] = True
+            material_parts = []
+            collect_material = False
             continue
 
-        # ---- 纯题型小标题（如单独一行「选择题」）
-        if len(text) <= 16 and not re.search(r"\d", text) and detect_type(text) and not OPT_START_RE.match(text):
+        # ---- 纯题型小标题（如单独一行「选择题」「阅读理解」）
+        if len(text) <= 24 and not re.search(r"\d", text) and (detect_type(text) or MATERIAL_HEAD_RE.search(text)) and not OPT_START_RE.match(text):
             flush()
             section_idx += 1
             stats["sections"] += 1
-            section_type = detect_type(text)
+            section_type = detect_type(text) or None
             expected = None
+            material_parts = []
+            collect_material = bool(MATERIAL_HEAD_RE.search(text))
             seg_start = len(items)
             continue
+
+        # ---- 材料引导句：开始收集共用材料（挂到后面每一题上）
+        if (not collect_material) and MATERIAL_PROMPT_RE.match(text) and not QNUM_RE.match(text):
+            if cur is None or cur.answer:
+                if cur is not None:
+                    flush()
+                material_parts = [b.html]
+                collect_material = True
+                continue
 
         # ---- 题号单独占一行（"1" 一行、题干在下一行）
         m_only = re.fullmatch(r"(\d{1,3})[.、．]?", text)
@@ -656,7 +691,9 @@ def parse(blocks: list[Block], key_hint: str = "") -> tuple[list[QItem], dict]:
                 cur.analysis += b.html
             else:
                 cur.stem += b.html
-        # 没有当前题时：卷首说明、材料等直接忽略
+        elif cur is None and collect_material and (b.html or "").strip():
+            material_parts.append(b.html)
+        # 没有当前题时：卷首说明等直接忽略
 
     flush()
 
@@ -692,6 +729,7 @@ def parse(blocks: list[Block], key_hint: str = "") -> tuple[list[QItem], dict]:
         "questions": len(items),
         "with_answer": sum(1 for i in items if i.answer),
         "with_options": sum(1 for i in items if i.options),
+        "with_material": sum(1 for i in items if i.material),
         "by_type": {},
     })
     for it in items:
@@ -770,7 +808,12 @@ def infer_type(it: QItem) -> str:
         # 选区标题是「判断题/填空题」，但题干明显是论述题：按内容改判，别硬套
         ans = (it.answer or "").strip()
         if it.qtype in ("judge", "blank") and ans not in JUDGE_TRUE | JUDGE_FALSE:
-            if len(ans) > 8 or stem_text.rstrip().endswith(("？", "?")) or "答" in stem_text[-40:]:
+            has_gap = bool(re.search(r"_{2,}|＿{2,}|（\s*）|\(\s*\)", stem_text))
+            if has_gap and len(ans) <= 20:
+                return "blank"
+            if len(ans) > 8 or stem_text.rstrip().endswith(("？", "?")) or re.search(
+                r"(?:请)?答[:：]|回答|简述|论述|说明理由|试述|写出.*步骤", stem_text[-40:]
+            ):
                 return "short"
         return it.qtype
     ans = (it.answer or "").strip()

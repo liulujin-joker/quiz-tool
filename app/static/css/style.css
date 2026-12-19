@@ -607,3 +607,81 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent);cursor:po
 .code-tests code{font-family:"Cascadia Mono",Consolas,ui-monospace,monospace;font-size:12px}
 .test-row{border-top:1px dashed var(--line);padding:8px 0 2px}
 .test-row.pass .badge.green{background:var(--green-soft)}
+
+
+/* 共用材料（阅读理解） */
+.material-box{border:1px solid var(--line);border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:10px 16px;margin-bottom:14px}
+.material-box > summary{margin-bottom:4px}
+.material-tag{font-size:12px;font-weight:600;color:var(--accent-deep);letter-spacing:.06em;cursor:pointer;user-select:none}
+.material-box .rich{font-size:14px;line-height:1.75;max-height:330px;overflow:auto}
+.material-box .rich p{margin:6px 0}
+
+/* 多空填空 */
+.blank-list{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.blank-row{display:flex;align-items:center;gap:10px}
+.blank-no{flex:none;width:62px;font-size:12.5px;color:var(--ink-3)}
+.blank-inp{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;background:var(--panel);color:var(--ink);outline:none}
+.blank-inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.blank-inp:disabled{opacity:.85;background:var(--bg)}
+
+
+/* ================= v2 学习工作台 ================= */
+.home-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:16px;align-items:start}
+.home-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.home-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.hstat{background:#f7f8fa;border:1px solid var(--line);border-radius:10px;padding:10px 8px;text-align:center}
+.hstat b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.hstat span{font-size:12px;color:var(--ink-3)}
+.recent-note{display:flex;flex-direction:column;gap:1px;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.recent-note:last-child{border-bottom:0}
+.recent-note:hover b{color:var(--accent)}
+.recent-note .note-ex{color:var(--ink-3);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lib-crumbs{font-size:12.5px;color:var(--ink-3);margin:12px 0 4px;word-break:break-all}
+.lib-crumbs a{text-decoration:none;color:inherit}
+.lib-crumbs a:hover{text-decoration:underline;color:var(--accent)}
+.lib-crumbs .sep{margin:0 4px;opacity:.5}
+.lib-list{display:flex;flex-direction:column;min-height:120px}
+.lib-row{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid var(--line);border-radius:6px}
+.lib-row:hover{background:#f7f8fa}
+.lib-ico{display:inline-flex;align-items:center;justify-content:center;width:34px;height:26px;border-radius:6px;color:#fff;font-size:9.5px;font-weight:700;letter-spacing:.02em;flex:none}
+.lib-ico.dir{background:#eef1f6;color:var(--ink-2);font-size:13px}
+.lib-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;font-weight:500}
+.lib-meta{white-space:nowrap}
+.lib-acts{display:flex;gap:2px;flex:none}
+.lib-preview{width:100%;border:0;border-radius:8px;background:#fff}
+.lib-imgwrap{max-height:72vh;overflow:auto;text-align:center}
+.lib-imgwrap img{max-width:100%;height:auto;border-radius:8px}
+.lib-pre{max-height:62vh;overflow:auto;font-size:12.5px;line-height:1.6;background:#f7f8fa;border-radius:8px;padding:12px;white-space:pre-wrap;word-break:break-word;font-family:"Cascadia Mono",Consolas,monospace}
+.study-crumbs{font-size:12.5px;color:var(--ink-3);margin-bottom:6px}
+.study-crumbs a{color:var(--ink-3);text-decoration:none}
+.study-crumbs a:hover{color:var(--accent)}
+.study-crumbs .sep{margin:0 6px;opacity:.5}
+.tb-banner{margin-bottom:14px;background:linear-gradient(180deg,#f8faff,#fff)}
+.tb-list{max-height:52vh;overflow:auto}
+.tb-book{display:flex;align-items:center;gap:10px;padding:10px 6px;border-bottom:1px solid var(--line)}
+.res-card{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
+.res-ic{width:34px;height:34px;border-radius:8px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+.res-main{flex:1;min-width:0}
+.res-title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res-acts{display:flex;gap:6px;flex:none;flex-wrap:wrap}
+.note-list{display:flex;flex-direction:column;gap:12px}
+.note-card .note-body{margin-top:8px}
+.ai-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:16px;align-items:start}
+.ai-chat-card{display:flex;flex-direction:column;min-height:520px}
+.ai-msgs{flex:1;overflow:auto;max-height:56vh;min-height:280px;margin:12px 0;display:flex;flex-direction:column;gap:12px;padding-right:4px}
+.ai-msg{display:flex;flex-direction:column;gap:4px}
+.ai-msg.user{align-items:flex-end}
+.ai-msg .bubble{max-width:90%;padding:10px 13px;border-radius:12px;background:#f4f5f8;line-height:1.7;font-size:14px;word-break:break-word}
+.ai-msg.user .bubble{background:var(--accent);color:#fff;white-space:pre-wrap}
+.ai-msg.bot .bubble{background:#f7f8fa}
+.ai-src{display:flex;flex-wrap:wrap;gap:4px}
+.ai-meta{margin-top:-2px}
+.ai-welcome{color:var(--ink-3);font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ai-chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;color:var(--ink-2)}
+.ai-chip:hover{border-color:var(--accent);color:var(--accent)}
+.ai-input-row{align-items:flex-end;gap:8px}
+.ai-input-row textarea{flex:1;resize:vertical;min-height:46px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;line-height:1.5;background:var(--panel);color:var(--ink)}
+.ai-summary{margin-top:10px;font-size:13px;line-height:1.7;max-height:300px;overflow:auto;background:#f7f8fa;border-radius:8px;padding:10px 12px}
+.ai-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.subj-card{cursor:pointer}
+@media (max-width:900px){.home-grid,.ai-grid{grid-template-columns:1fr}}

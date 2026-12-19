@@ -27,7 +27,7 @@ FMT = "qzpack"
 VERSION = 1
 MEDIA_URL = re.compile(r"/media/([0-9A-Za-z_./-]+)")
 
-Q_FIELDS = ("seq", "qtype", "stem", "options", "answer", "analysis", "score", "tags")
+Q_FIELDS = ("seq", "qtype", "stem", "material", "options", "answer", "analysis", "score", "tags", "extra")
 
 
 def _media_refs(*texts) -> set[str]:
@@ -52,7 +52,7 @@ def export_pack(pid: int):
     q_json = []
     for q in qs:
         d = dict(q)
-        refs |= _media_refs(d["stem"], d["answer"], d["analysis"], d["options"])
+        refs |= _media_refs(d["stem"], d.get("material") or "", d["answer"], d["analysis"], d["options"])
         q_json.append({k: d.get(k) for k in Q_FIELDS})
 
     manifest = {
@@ -176,6 +176,7 @@ async def import_pack(
     for q in questions:
         qtype = (q.get("qtype") or "single").strip()
         stem = remap(q.get("stem") or "")
+        material = remap(q.get("material") or "")
         opts = q.get("options") or "[]"
         if isinstance(opts, str):
             try:
@@ -186,9 +187,12 @@ async def import_pack(
             opts_list = opts
         for o in opts_list:
             o["text"] = remap(o.get("text") or "")
+        _ex = q.get("extra") or ""
+        if isinstance(_ex, (dict, list)):
+            _ex = json.dumps(_ex, ensure_ascii=False)
         db.ex(
-            "INSERT INTO questions(paper_id,subject_id,seq,qtype,stem,options,answer,answer_norm,analysis,score,tags,created_at)"
-            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO questions(paper_id,subject_id,seq,qtype,stem,options,answer,answer_norm,analysis,score,tags,material,extra,created_at)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 pid, sid, int(q.get("seq") or n + 1), qtype, stem,
                 json.dumps(opts_list, ensure_ascii=False),
@@ -197,6 +201,8 @@ async def import_pack(
                 remap(q.get("analysis") or ""),
                 float(q.get("score") or 0),
                 q.get("tags") or "",
+                material,
+                _ex or "",
                 db.now(),
             ),
         )

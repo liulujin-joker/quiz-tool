@@ -102,7 +102,10 @@ const Review = {
         <button class="btn sm danger" id="e-del">删除</button>
       </div>
 
-      <div class="small muted" style="margin-bottom:6px">题干</div>
+      <div class="small muted" style="margin-bottom:6px">共用材料（阅读理解 / 材料题用，可留空；显示在这道题的题干上方）</div>
+      <div class="rich-edit rich" id="e-material" contenteditable="true" data-ph="阅读材料 / 短文（可留空）">${q.material || ''}</div>
+
+      <div class="small muted" style="margin-bottom:6px;margin-top:12px">题干</div>
       <div class="rich-edit rich" id="e-stem" contenteditable="true" data-ph="粘贴/编辑题干，公式与图片会保留">${q.stem || ''}</div>
 
       ${isCode ? `
@@ -134,7 +137,7 @@ const Review = {
           <input type="text" id="e-answer" value="${esc(q.answer || '')}" placeholder="单选 B / 多选 ABD / 判断 对 / 填空 文字">
         </label>
         <label class="field"><span>提示</span>
-          <div class="small muted" style="padding-top:8px">多选写连写字母，判断写「对/错」</div>
+          <div class="small muted" style="padding-top:8px">${q.qtype === 'blank' ? '多空答案用「；」隔开；同一个空可以有多种写法，用「|」隔开；数值（含分数、科学计数法）按容差比较' : '多选写连写字母，判断写「对/错」'}</div>
         </label>
       </div>`}
 
@@ -182,10 +185,12 @@ const Review = {
     if (langEl) langEl.onchange = e => { q.extra.lang = e.target.value; this.markDirty(); };
     const testsEl = box.querySelector('#e-tests');
     if (testsEl) testsEl.oninput = e => { q.extra.tests = this.parseTests(e.target.value); this.markDirty(); };
-    ['e-stem', 'e-ana'].forEach(id => {
+    ['e-stem', 'e-ana', 'e-material'].forEach(id => {
       const el = box.querySelector('#' + id);
       el.addEventListener('input', () => {
-        if (id === 'e-stem') q.stem = el.innerHTML; else q.analysis = el.innerHTML;
+        if (id === 'e-stem') q.stem = el.innerHTML;
+        else if (id === 'e-material') q.material = el.innerHTML;
+        else q.analysis = el.innerHTML;
         this.markDirty();
       });
       sanitizePaste(el);
@@ -246,7 +251,7 @@ const Review = {
     const q = this.state.questions[this.state.idx];
     if (!q) return;
     const saved = await API.questions.update(q.id, {
-      qtype: q.qtype, stem: q.stem, options: q.options, answer: q.answer,
+      qtype: q.qtype, stem: q.stem, material: q.material || '', options: q.options, answer: q.answer,
       analysis: q.analysis, score: q.score, extra: q.extra || {},
     });
     Object.assign(q, saved);
@@ -261,7 +266,7 @@ const Review = {
     for (const q of items) {
       try {
         await API.questions.update(q.id, {
-          qtype: q.qtype, stem: q.stem, options: q.options, answer: q.answer,
+          qtype: q.qtype, stem: q.stem, material: q.material || '', options: q.options, answer: q.answer,
           analysis: q.analysis, score: q.score, extra: q.extra || {},
         });
       } catch (e) { console.warn(e); }

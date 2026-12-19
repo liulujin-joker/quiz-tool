@@ -78,6 +78,53 @@ const API = {
     run: (payload) => API.post('/api/code/run', payload),
   },
 
+  /* ===== v2：学习工作台 ===== */
+  home: {
+    overview: () => API.get('/api/home/overview'),
+  },
+  study: {
+    tree: () => API.get('/api/study/tree'),
+    node: (id) => API.get('/api/study/nodes/' + id),
+    create: (d) => API.post('/api/study/nodes', d),
+    update: (id, d) => API.patch('/api/study/nodes/' + id, d),
+    remove: (id) => API.del('/api/study/nodes/' + id),
+    addResource: (id, d) => API.post(`/api/study/nodes/${id}/resources`, d),
+    removeResource: (rid) => API.del('/api/study/resources/' + rid),
+    resourceFile: (rid) => `/api/study/resources/${rid}/file`,
+    addNote: (nid, d) => API.post(`/api/study/nodes/${nid}/notes`, d),
+    updateNote: (id, d) => API.patch('/api/study/notes/' + id, d),
+    removeNote: (id) => API.del('/api/study/notes/' + id),
+    uploadTextbook: (nid, file, replaceToc) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      if (replaceToc) fd.append('replace_toc', '1');
+      return API.req('POST', `/api/study/nodes/${nid}/textbook`, fd);
+    },
+    reindex: (nid) => API.post(`/api/study/nodes/${nid}/index`, {}),
+    catalog: (q, subject, stage) => API.get('/api/study/catalog' + (q ? '?q=' + encodeURIComponent(q) : '')),
+  },
+  library: {
+    list: (path) => API.get('/api/library/list?path=' + encodeURIComponent(path || '')),
+    folder: (path, name) => API.post('/api/library/folder', { path, name }),
+    upload: (path, files) => {
+      const fd = new FormData();
+      fd.append('path', path || '');
+      files.forEach(f => fd.append('files', f));
+      return API.req('POST', '/api/library/upload', fd);
+    },
+    rename: (path, name) => API.post('/api/library/rename', { path, name }),
+    remove: (path) => API.del('/api/library/file?path=' + encodeURIComponent(path)),
+    open: (path) => API.post('/api/library/open', { path }),
+    attach: (path, node_id) => API.post('/api/library/attach', { path, node_id }),
+    previewUrl: (path) => '/api/library/preview?path=' + encodeURIComponent(path),
+  },
+  studyAI: {
+    status: (nid) => API.get('/api/ai/study/status?node_id=' + nid),
+    ask: (nid, question, history) => API.post('/api/ai/study/ask', { node_id: nid, question, history: history || [] }),
+    summary: (nid, force) => API.post('/api/ai/study/summary', { node_id: nid, force: !!force }),
+    quiz: (nid, count) => API.post('/api/ai/study/quiz', { node_id: nid, count }),
+  },
+
   fonts: {
     list: () => API.get('/api/settings/fonts'),
     remove: (id) => API.del('/api/settings/fonts/' + id),
